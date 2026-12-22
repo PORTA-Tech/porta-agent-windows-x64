@@ -33,14 +33,45 @@ function Test-LoopbackPort([int]$Port) {
     }
 }
 
+function Find-WindowsSdkSignTool {
+    $command = Get-Command "signtool.exe" -ErrorAction SilentlyContinue
+    if ($command -and (Test-Path -LiteralPath $command.Source)) {
+        return Get-Item -LiteralPath $command.Source
+    }
+
+    $sdkRoots = @(
+        (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"),
+        (Join-Path $env:ProgramFiles "Windows Kits\10\bin")
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+
+    $candidates = foreach ($root in $sdkRoots) {
+        Get-ChildItem -LiteralPath $root -Filter "signtool.exe" -File -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.DirectoryName -match "[\\/]x64$" }
+    }
+
+    return $candidates |
+        Sort-Object {
+            $versionText = $_.Directory.Parent.Name
+            try { [version]$versionText } catch { [version]"0.0" }
+        } -Descending |
+        Select-Object -First 1
+}
+
 try {
     Copy-Item -LiteralPath $resolvedPackage -Destination $testPackage -Force
     $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(2)
     Export-Certificate -Cert $certificate -FilePath $certificatePath -Force | Out-Null
     foreach ($store in $trustedStores) { Import-Certificate -FilePath $certificatePath -CertStoreLocation $store | Out-Null }
-    $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
-    $signTool = Get-ChildItem -LiteralPath $sdkRoot -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "\\\\x64\\\\signtool\\.exe$" } | Sort-Object { [version]($_.Directory.Parent.Name -replace "[^0-9.]", "") } -Descending | Select-Object -First 1
-    if (-not $signTool) { throw "SignTool.exe was not found in the installed Windows SDK." }
+
+    $signTool = Find-WindowsSdkSignTool
+    if (-not $signTool) {
+        $searchedRoots = @(
+            (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"),
+            (Join-Path $env:ProgramFiles "Windows Kits\10\bin")
+        ) -join "; "
+        throw "SignTool.exe was not found. Searched PATH and Windows SDK roots: $searchedRoots"
+    }
+    Write-Host "Using Windows SDK SignTool: $($signTool.FullName)"
     & $signTool.FullName sign /fd SHA256 /sha1 $certificate.Thumbprint /s My $testPackage
     if ($LASTEXITCODE -ne 0) { throw "Signing the disposable MSIX test copy failed (exit $LASTEXITCODE)." }
     Add-AppxPackage -Path $testPackage -ErrorAction Stop
@@ -88,9 +119,6 @@ try {
         Start-Sleep -Seconds 2
     }
 
-    # Re-query by process name instead of trusting Process objects captured earlier.
-    # A process can exit/restart during package activation; stale Process.HasExited checks
-    # caused the previous smoke test to report a false Control Center failure.
     $controlCenter = Get-ReportaProcess "Porta.ControlCenter"
     $agent = Get-ReportaProcess "ari"
     $userAgent = Get-ReportaProcess "Porta.UserAgent"
@@ -153,7 +181,7 @@ try {
     if ($installedPackage) { Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction SilentlyContinue }
     if ($certificate) {
         foreach ($store in $trustedStores) { Remove-Item -LiteralPath (Join-Path $store $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath "Cert:\CurrentUser\My\\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $testPackage, $certificatePath -Force -ErrorAction SilentlyContinue
 }
