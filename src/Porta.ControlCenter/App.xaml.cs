@@ -206,7 +206,12 @@ public partial class App : Application
         if (!File.Exists(agentPath))
         {
             ControlCenterFileLog.Error("packaged_agent_runtime_missing", null);
-            return true;
+            MessageBox.Show(
+                "Reporta could not start its background engine because a required app file is missing. Repair or reinstall Reporta, then try again.",
+                "Reporta could not start",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
         }
 
         try
@@ -219,13 +224,24 @@ public partial class App : Application
                 CreateNoWindow = true
             };
             startInfo.Environment["PORTA_RUNTIME_MODE"] = "store";
-            Process.Start(startInfo);
+            Process? agentProcess = Process.Start(startInfo);
+            if (agentProcess == null)
+            {
+                throw new InvalidOperationException("Windows did not create the packaged agent process.");
+            }
+
+            agentProcess.Dispose();
             ControlCenterFileLog.Info("packaged_agent_runtime_start_requested");
             return true;
         }
         catch (Exception ex)
         {
             ControlCenterFileLog.Error("packaged_agent_runtime_start_failed", ex);
+            MessageBox.Show(
+                "Reporta could not start its background engine. Restart Windows and try again. If the problem continues, reinstall Reporta.",
+                "Reporta could not start",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
             return false;
         }
     }
