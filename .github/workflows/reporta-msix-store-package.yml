@@ -9,6 +9,7 @@ on:
       - "src/Porta.ControlCenter/**"
       - "src/Porta.Agent.Service/**"
       - "src/Porta.UserAgent/**"
+      - "scripts/test-msix-install.ps1"
       - ".github/workflows/reporta-msix-store-package.yml"
   workflow_dispatch:
 
@@ -45,6 +46,10 @@ jobs:
           if ($identity.Publisher -ne "CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69") { throw "Unexpected package publisher: $($identity.Publisher)" }
           if ($manifest.Package.Properties.PublisherDisplayName -ne "Reporta") { throw "Unexpected publisher display name." }
           Write-Host "Reserved Reporta Store identity verified."
+
+      - name: Install and launch production-identity MSIX
+        shell: pwsh
+        run: ./scripts/test-msix-install.ps1 -PackagePath "artifacts/msix/Reporta_x64.msix"
 
       - name: Upload production-identity MSIX upload package
         uses: actions/upload-artifact@v4
