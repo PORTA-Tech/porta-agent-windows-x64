@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Porta.Agent.Common.Analysis;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.Common.UserAgent;
 using Porta.Agent.Core;
 using Porta.Agent.Core.Outputs;
@@ -524,10 +525,7 @@ public sealed class UserAgentHost : BackgroundService, IDisposable
                 return;
             }
 
-            string path = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "PortaAgent",
-                "last-acknowledged-version.txt");
+            string path = AgentDataPaths.GetPath("last-acknowledged-version.txt");
 
             string? previous = null;
             try
