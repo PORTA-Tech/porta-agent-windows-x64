@@ -10,10 +10,10 @@ $packageName = "Reporta.Package.Test"
 $certificate = $null
 $installedPackage = $null
 $launchedApp = $false
-$trustedStores = @("Cert:\\LocalMachine\\TrustedPeople", "Cert:\\LocalMachine\\Root")
-$dataRoot = Join-Path $env:LOCALAPPDATA "Reporta\\AgentData"
+$trustedStores = @("Cert:\LocalMachine\TrustedPeople", "Cert:\LocalMachine\Root")
+$dataRoot = Join-Path $env:LOCALAPPDATA "Reporta\AgentData"
 $endpointPath = Join-Path $dataRoot "local-api.endpoint.json"
-$endpointCandidates = @($endpointPath, (Join-Path $env:ProgramData "PortaAgent\\local-api.endpoint.json"), (Join-Path $env:LOCALAPPDATA "PortaAgent\\local-api.endpoint.json"))
+$endpointCandidates = @($endpointPath, (Join-Path $env:ProgramData "PortaAgent\local-api.endpoint.json"), (Join-Path $env:LOCALAPPDATA "PortaAgent\local-api.endpoint.json"))
 
 function Get-ReportaProcess([string]$Name) {
     return Get-Process -Name $Name -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -35,7 +35,7 @@ function Test-LoopbackPort([int]$Port) {
 
 try {
     Copy-Item -LiteralPath $resolvedPackage -Destination $testPackage -Force
-    $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation "Cert:\\CurrentUser\\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(2)
+    $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(2)
     Export-Certificate -Cert $certificate -FilePath $certificatePath -Force | Out-Null
     foreach ($store in $trustedStores) { Import-Certificate -FilePath $certificatePath -CertStoreLocation $store | Out-Null }
     $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
@@ -48,7 +48,7 @@ try {
     if (-not $installedPackage) { throw "Windows did not register the installed package '$packageName'." }
     if ($installedPackage.Publisher -ne $publisher) { throw "Installed package publisher mismatch. Expected '$publisher', got '$($installedPackage.Publisher)'." }
     $appUserModelId = "$($installedPackage.PackageFamilyName)!App"
-    Start-Process -FilePath (Join-Path $env:WINDIR "explorer.exe") -ArgumentList "shell:AppsFolder\\$appUserModelId"
+    Start-Process -FilePath (Join-Path $env:WINDIR "explorer.exe") -ArgumentList "shell:AppsFolder\$appUserModelId"
     $launchedApp = $true
 
     $deadline = (Get-Date).AddSeconds(90)
@@ -106,14 +106,14 @@ try {
     Write-Host "Data root: $dataRoot"
     $diagnosticPaths = @(
         $endpointPath,
-        (Join-Path $dataRoot "security\\local-api.runtime.json"),
-        (Join-Path $dataRoot "logs\\local-api-start-error.log"),
+        (Join-Path $dataRoot "security\local-api.runtime.json"),
+        (Join-Path $dataRoot "logs\local-api-start-error.log"),
         (Join-Path $dataRoot "control-center.log"),
         (Join-Path $dataRoot "user-agent.log"),
-        (Join-Path $env:LOCALAPPDATA "PortaAgent\\control-center.log"),
-        (Join-Path $env:LOCALAPPDATA "PortaAgent\\user-agent.log"),
-        (Join-Path $env:ProgramData "PortaAgent\\control-center.log"),
-        (Join-Path $env:ProgramData "PortaAgent\\user-agent.log")
+        (Join-Path $env:LOCALAPPDATA "PortaAgent\control-center.log"),
+        (Join-Path $env:LOCALAPPDATA "PortaAgent\user-agent.log"),
+        (Join-Path $env:ProgramData "PortaAgent\control-center.log"),
+        (Join-Path $env:ProgramData "PortaAgent\user-agent.log")
     )
     foreach ($diagnosticPath in $diagnosticPaths) {
         if (Test-Path -LiteralPath $diagnosticPath) {
@@ -153,7 +153,7 @@ try {
     if ($installedPackage) { Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction SilentlyContinue }
     if ($certificate) {
         foreach ($store in $trustedStores) { Remove-Item -LiteralPath (Join-Path $store $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath "Cert:\\CurrentUser\\My\\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath "Cert:\CurrentUser\My\\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $testPackage, $certificatePath -Force -ErrorAction SilentlyContinue
 }
