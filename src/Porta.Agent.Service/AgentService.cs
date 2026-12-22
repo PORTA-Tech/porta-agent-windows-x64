@@ -23,6 +23,7 @@ internal sealed class AgentService : IHostedService, IDisposable
     private readonly WebApplication _localApiApp;
     private int _started;
     private int _localApiStarted;
+    private Process? _storeUserAgentProcess;
 
     public AgentService()
     {
@@ -170,11 +171,14 @@ internal sealed class AgentService : IHostedService, IDisposable
             // invisible again.
             try
             {
-                string diagPath = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                    "PortaAgent",
-                    "local-api-start-error.log");
-                System.IO.File.AppendAllText(
+                string diagPath = AgentDataPaths.GetPath("logs", "local-api-start-error.log");
+                string? diagDirectory = Path.GetDirectoryName(diagPath);
+                if (!string.IsNullOrWhiteSpace(diagDirectory))
+                {
+                    Directory.CreateDirectory(diagDirectory);
+                }
+
+                File.AppendAllText(
                     diagPath,
                     $"[{DateTimeOffset.UtcNow:O}] local_api_start_failed: {ex}\n\n");
             }
@@ -184,7 +188,7 @@ internal sealed class AgentService : IHostedService, IDisposable
         }
     }
 
-    private static void StartStoreUserAgent()
+    private void StartStoreUserAgent()
     {
         string userAgentPath = Path.Combine(AppContext.BaseDirectory, "Porta.UserAgent.exe");
         if (!File.Exists(userAgentPath))
@@ -204,7 +208,7 @@ internal sealed class AgentService : IHostedService, IDisposable
                 Arguments = "--startup-source=msix --launch-reason=package-startup"
             };
             startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
-            Process.Start(startInfo);
+            _storeUserAgentProcess = Process.Start(startInfo);
         }
         catch (Exception ex)
         {
@@ -219,11 +223,42 @@ internal sealed class AgentService : IHostedService, IDisposable
             return;
         }
 
+        StopStoreUserAgent();
+
         if (Interlocked.Exchange(ref _localApiStarted, 0) == 1)
         {
             await _localApiApp.StopAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
 
+    private void StopStoreUserAgent()
+    {
+        Process? process = Interlocked.Exchange(ref _storeUserAgentProcess, null);
+        if (process == null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(5000);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The child may have exited between the state check and shutdown.
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"store_user_agent_stop_failed error={ex.GetType().Name}:{ex.Message}");
+        }
+        finally
+        {
+            process.Dispose();
+        }
     }
 
     public void Dispose()
