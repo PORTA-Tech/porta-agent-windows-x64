@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Service.Fleet;
 
@@ -67,8 +68,7 @@ internal static class FocusAppLabelMapReader
     {
         try
         {
-            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            string path = Path.Combine(root, "PortaAgent", fileName);
+            string path = AgentDataPaths.GetPath(fileName);
             if (!File.Exists(path))
             {
                 return new Dictionary<string, T>(StringComparer.Ordinal);
