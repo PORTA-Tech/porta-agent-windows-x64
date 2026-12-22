@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Common.Identity;
 
@@ -189,8 +190,25 @@ public sealed class LocalIdentityLinkStore : ILocalIdentityLinkStore
             return Path.GetFullPath(explicitPath);
         }
 
-        string root = System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", FileName);
+        string path = AgentDataPaths.GetPath(FileName);
+        if (!File.Exists(path)
+            && string.Equals(
+                System.Environment.GetEnvironmentVariable(AgentDataPaths.RuntimeModeEnvironmentVariable)?.Trim(),
+                AgentDataPaths.StoreRuntimeMode,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            string legacyPath = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData),
+                "PortaAgent",
+                FileName);
+            if (File.Exists(legacyPath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(legacyPath, path, overwrite: false);
+            }
+        }
+
+        return path;
     }
 
     private static string CreateDeviceId() => Guid.NewGuid().ToString("D");
