@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 using System.Text.Json.Serialization;
 
 namespace Porta.Agent.Core;
@@ -143,8 +144,7 @@ public sealed class FileRuntimePolicyProvider : IRuntimePolicyProvider
             return explicitPath.Trim();
         }
 
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "policy-envelope.json");
+        return AgentDataPaths.GetPath("policy-envelope.json");
     }
 
     private static RuntimePolicyEnvelope ResolveEnvelope(RuntimeEnvelopeDocument? parsed)
