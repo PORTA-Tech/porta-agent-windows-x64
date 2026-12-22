@@ -39,6 +39,10 @@ jobs:
         run: |
           ./packaging/Reporta.Package/build-msix.ps1 -PackageIdentityName "Reporta.Package.Test" -Publisher "CN=Reporta Package Test" -PublisherDisplayName "PORTA" -Configuration Release
 
+      - name: Install and remove signed MSIX smoke test
+        shell: pwsh
+        run: ./scripts/test-msix-install.ps1 -PackagePath artifacts/msix/Reporta_x64.msix
+
       - name: Upload unsigned MSIX structural test
         uses: actions/upload-artifact@v4
         with:
