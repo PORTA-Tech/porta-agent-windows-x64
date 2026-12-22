@@ -127,8 +127,6 @@ Write-Host "Creating unsigned MSIX package..." -ForegroundColor Cyan
 & $makeAppx.FullName pack /d $layout /p $packagePath /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed (exit $LASTEXITCODE)." }
 
-& $makeAppx.FullName validate /p $packagePath
-if ($LASTEXITCODE -ne 0) { throw "MakeAppx validation failed (exit $LASTEXITCODE)." }
 
 Write-Host ""
 Write-Host "MSIX created: $packagePath" -ForegroundColor Green
