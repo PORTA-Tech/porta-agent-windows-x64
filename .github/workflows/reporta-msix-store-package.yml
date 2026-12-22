@@ -1,0 +1,46 @@
+name: Reporta MSIX Store Package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build package with reserved Partner Center identity
+        shell: pwsh
+        run: >
+          ./packaging/Reporta.Package/build-msix.ps1
+          -PackageIdentityName "Reporta.Reporta"
+          -Publisher "CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69"
+          -PublisherDisplayName "Reporta"
+          -Configuration Release
+
+      - name: Verify package manifest identity
+        shell: pwsh
+        run: |
+          [xml]$manifest = Get-Content "artifacts/msix/layout/AppxManifest.xml"
+          $identity = $manifest.Package.Identity
+          if ($identity.Name -ne "Reporta.Reporta") { throw "Unexpected package identity name: $($identity.Name)" }
+          if ($identity.Publisher -ne "CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69") { throw "Unexpected package publisher: $($identity.Publisher)" }
+          if ($manifest.Package.Properties.PublisherDisplayName -ne "Reporta") { throw "Unexpected publisher display name." }
+          Write-Host "Reserved Reporta Store identity verified."
+
+      - name: Upload production-identity MSIX upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporta-msix-store-identity-candidate
+          path: artifacts/msix/Reporta_x64.msixupload
+          if-no-files-found: error
+          retention-days: 14
