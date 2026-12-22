@@ -12,8 +12,15 @@ namespace Porta.ControlCenter;
 
 public partial class App : Application
 {
-    private const string AppMutexName = @"Global\PORTA_ControlCenter_SingleInstance";
-    private const string FocusEventName = @"Global\PORTA_ControlCenter_FocusEvent";
+    // The MSI build keeps its historical machine-wide names. An MSIX installation
+    // is scoped to the current user/session and must not contend with another Windows
+    // session for the same global mutex or activation event.
+    private static string AppMutexName => AgentDataPaths.IsStoreRuntime
+        ? @"Local\Reporta.ControlCenter_SingleInstance"
+        : @"Global\PORTA_ControlCenter_SingleInstance";
+    private static string FocusEventName => AgentDataPaths.IsStoreRuntime
+        ? @"Local\Reporta.ControlCenter_FocusEvent"
+        : @"Global\PORTA_ControlCenter_FocusEvent";
 
     private Mutex? _mutex;
     private EventWaitHandle? _focusEvent;
