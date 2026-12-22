@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
 namespace Porta.Agent.Common.Runtime;
 
 /// <summary>
@@ -12,23 +15,60 @@ public static class AgentDataPaths
     public const string DataRootEnvironmentVariable = "PORTA_DATA_ROOT";
     public const string StoreRuntimeMode = "store";
 
-    public static bool IsStoreRuntime =>
-        string.Equals(
-            System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
-            StoreRuntimeMode,
-            StringComparison.OrdinalIgnoreCase);
+    private const int ErrorInsufficientBuffer = 122;
+    private const int AppModelErrorNoPackage = 15700;
+
+    public static bool IsStoreRuntime
+    {
+        get
+        {
+            if (string.Equals(
+                Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
+                StoreRuntimeMode,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            // MSIX does not provide a supported way to set arbitrary process
+            // environment variables in its manifest. Detect package identity so
+            // the Store build selects per-user paths even on its first launch.
+            return IsPackagedProcess();
+        }
+    }
+
+    private static bool IsPackagedProcess()
+    {
+        try
+        {
+            uint length = 0;
+            int result = GetCurrentPackageFullName(ref length, null);
+            return result == ErrorInsufficientBuffer || result == 0;
+        }
+        catch
+        {
+            // Keep unpackaged/MSI operation working on systems where the API
+            // cannot be queried; the explicit runtime-mode override remains available.
+            return false;
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetCurrentPackageFullName(
+        ref uint packageFullNameLength,
+        StringBuilder? packageFullName);
 
     public static string GetRootDirectory()
     {
-        string? explicitRoot = System.Environment.GetEnvironmentVariable(DataRootEnvironmentVariable);
+        string? explicitRoot = Environment.GetEnvironmentVariable(DataRootEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(explicitRoot))
         {
             return Path.GetFullPath(explicitRoot);
         }
 
-        string? runtimeMode = System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable);
-        string localApplicationData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
-        string commonApplicationData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData);
+        string? runtimeMode = IsStoreRuntime ? StoreRuntimeMode : null;
+        string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string commonApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         return GetRootDirectory(runtimeMode, localApplicationData, commonApplicationData);
     }
@@ -68,7 +108,7 @@ public static class AgentDataPaths
         string root = IsStoreRuntime
             ? GetRootDirectory()
             : Path.Combine(
-                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "PortaAgent");
 
         string path = root;
