@@ -620,10 +620,30 @@ public static class Secrets
             RootDirectoryName,
             SecretsDirectoryName);
         string source = Path.Combine(legacyDirectory, fileName);
-        if (File.Exists(source))
+        if (!File.Exists(source))
         {
-            // Copy, never move: preserve the existing MSI installation and its credentials.
-            File.Copy(source, destination, overwrite: false);
+            return;
+        }
+
+        // Copy, never move: preserve the existing MSI installation and its credentials.
+        // Publish the copy atomically so another packaged process cannot observe a partial
+        // secrets file during first-launch migration.
+        string temporaryPath = destination + "." + Guid.NewGuid().ToString("N") + ".migration.tmp";
+        try
+        {
+            File.Copy(source, temporaryPath, overwrite: false);
+            try
+            {
+                File.Move(temporaryPath, destination, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(destination))
+            {
+                // Another packaged process completed the same one-time migration.
+            }
+        }
+        finally
+        {
+            TryDelete(temporaryPath);
         }
     }
 
