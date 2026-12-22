@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Porta.ControlCenter.Identity;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.Common.Updates;
 using Porta.ControlCenter.Updates;
 
@@ -98,6 +99,26 @@ public partial class MainWindow
 
     private void PopulateUpdateSurface()
     {
+        // Store packages are updated by Microsoft Store. Never expose the legacy MSI
+        // download/PowerShell installer flow from a packaged installation.
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            AccountUpdateBanner.Visibility = Visibility.Collapsed;
+            AccountInstallUpdateButton.IsEnabled = false;
+            AccountDismissUpdateButton.IsEnabled = false;
+            AccountNavUpdateBadgeBorder.Visibility = Visibility.Collapsed;
+            AccountNavButton.ToolTip = "Account, workspace, devices, and Microsoft Store updates";
+            GlobalUpdateButton.Visibility = Visibility.Collapsed;
+            UpdateOverlay.Visibility = Visibility.Collapsed;
+            if (WindowTaskbarItemInfo != null)
+            {
+                WindowTaskbarItemInfo.Overlay = null;
+                WindowTaskbarItemInfo.Description = "Reporta";
+            }
+
+            return;
+        }
+
         bool hasUpdate = _latestWindowsRelease != null;
 
         AccountUpdateBanner.Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
@@ -199,6 +220,11 @@ public partial class MainWindow
 
     private async Task InstallLatestWindowsReleaseAsync()
     {
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            return;
+        }
+
         if (_latestWindowsRelease == null || _updateInstallInProgress)
         {
             return;
