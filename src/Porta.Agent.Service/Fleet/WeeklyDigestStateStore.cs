@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Service.Fleet;
 
@@ -108,7 +109,6 @@ internal sealed class WeeklyDigestStateStore
             return Path.GetFullPath(pathOverride);
         }
 
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", FileName);
+        return AgentDataPaths.GetPath(FileName);
     }
 }
