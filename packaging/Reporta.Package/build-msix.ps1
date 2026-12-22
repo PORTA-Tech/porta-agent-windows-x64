@@ -92,7 +92,7 @@ Invoke-DotNetPublish "src\Porta.ControlCenter\Porta.ControlCenter.csproj" (Join-
 $controlCenterExe = Join-Path $publishRoot "control-center\Porta.ControlCenter.exe"
 $controlCenterManifest = Join-Path $repoRoot "src\Porta.ControlCenter\app.manifest"
 $manifestTool = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin") -Filter "mt.exe" -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -match "\\\\x64\\\\mt\\.exe$" } |
+    Where-Object { $_.FullName -match "\\x64\\mt\.exe$" } |
     Sort-Object { [version]($_.Directory.Parent.Name -replace "[^0-9.]", "") } -Descending |
     Select-Object -First 1
 if (-not $manifestTool) { throw "The x64 Windows SDK Manifest Tool (mt.exe) was not found." }
