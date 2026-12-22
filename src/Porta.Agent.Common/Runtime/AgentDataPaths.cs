@@ -12,6 +12,12 @@ public static class AgentDataPaths
     public const string DataRootEnvironmentVariable = "PORTA_DATA_ROOT";
     public const string StoreRuntimeMode = "store";
 
+    public static bool IsStoreRuntime =>
+        string.Equals(
+            Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
+            StoreRuntimeMode,
+            StringComparison.OrdinalIgnoreCase);
+
     public static string GetRootDirectory()
     {
         string? explicitRoot = Environment.GetEnvironmentVariable(DataRootEnvironmentVariable);
