@@ -37,5 +37,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reporta-msix-unsigned-structural-test
-          path: artifacts/msix/Reporta_x64.msix
+          path: artifacts/msix/Reporta_x64.msixupload
           if-no-files-found: error
