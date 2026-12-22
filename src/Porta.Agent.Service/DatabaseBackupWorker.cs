@@ -11,6 +11,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Porta.Agent.Core.Db;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Service;
 
@@ -470,10 +471,21 @@ internal sealed class DatabaseBackupWorker : BackgroundService
 
     // ---------------------------------------------------------------- location + permissions
 
-    private static string GetBackupDirectory() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-        "PortaAgent",
-        "backups");
+    private static string GetBackupDirectory() =>
+        GetBackupDirectory(AgentDataPaths.IsStoreRuntime, AgentDataPaths.GetRootDirectory());
+
+    internal static string GetBackupDirectory(bool storeRuntime, string storeDataRoot)
+    {
+        if (storeRuntime)
+        {
+            return Path.Combine(storeDataRoot, "backups");
+        }
+
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "PortaAgent",
+            "backups");
+    }
 
     /// <summary>
     /// SharedDataAclHealer grants BUILTIN\Users MODIFY on PortaAgent with full inheritance, so a
@@ -486,6 +498,13 @@ internal sealed class DatabaseBackupWorker : BackgroundService
     /// </summary>
     private void ProtectBackupFolder(string backupDirectory)
     {
+        // Store data is already isolated to the current user's LocalAppData. Do not
+        // apply the MSI service's BUILTIN\\Users ACL policy to a per-user package path.
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            return;
+        }
+
         try
         {
             var directory = new DirectoryInfo(backupDirectory);
