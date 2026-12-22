@@ -585,13 +585,22 @@ public static class Secrets
         return ProtectedData.Protect(plain, entropy, ProtectionScope);
     }
 
-    private static byte[] UnprotectWithCompatibleScope(byte[] protectedBytes, byte[] entropy)
+    private static byte[] UnprotectWithCompatibleScope(byte[] protectedBytes, byte[] entropy) =>
+        UnprotectWithCompatibleScope(protectedBytes, entropy, IsStoreRuntime);
+
+    internal static byte[] UnprotectWithCompatibleScope(
+        byte[] protectedBytes,
+        byte[] entropy,
+        bool storeRuntime)
     {
         try
         {
-            return ProtectedData.Unprotect(protectedBytes, entropy, ProtectionScope);
+            return ProtectedData.Unprotect(
+                protectedBytes,
+                entropy,
+                storeRuntime ? DataProtectionScope.CurrentUser : DataProtectionScope.LocalMachine);
         }
-        catch when (IsStoreRuntime)
+        catch when (storeRuntime)
         {
             // Read existing MSI LocalMachine DPAPI data once; callers persist it as CurrentUser.
             return ProtectedData.Unprotect(protectedBytes, entropy, DataProtectionScope.LocalMachine);
