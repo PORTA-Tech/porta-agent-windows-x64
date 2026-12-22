@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Core;
 
@@ -186,8 +187,7 @@ public sealed class FilePolicyEnvelopeProvider : IPolicyEnvelopeProvider
             return explicitPath.Trim();
         }
 
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "policy-envelope.json");
+        return AgentDataPaths.GetPath("policy-envelope.json");
     }
 
     private static bool TryParseDomain(string? raw, out RegulationDomain domain)
