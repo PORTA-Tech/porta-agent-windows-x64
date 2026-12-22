@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Core.Security;
 
@@ -36,7 +37,14 @@ public static class Secrets
     private const string LegacySecretsFileName = "secrets.secure.json";
     private const string LegacyLocalApiSettingsFileName = "local-api.secure.json";
 
-    private const DataProtectionScope ProtectionScope = DataProtectionScope.LocalMachine;
+    private static DataProtectionScope ProtectionScope =>
+        IsStoreRuntime ? DataProtectionScope.CurrentUser : DataProtectionScope.LocalMachine;
+
+    private static bool IsStoreRuntime =>
+        string.Equals(
+            Environment.GetEnvironmentVariable(AgentDataPaths.RuntimeModeEnvironmentVariable)?.Trim(),
+            AgentDataPaths.StoreRuntimeMode,
+            StringComparison.OrdinalIgnoreCase);
     private const string InstallSecretEntropyContext = "PORTA/install_secret/v1";
     private const string ApiTokenEntropyContext = "PORTA/api_token/v1";
     private const string DeviceCredentialEntropyContext = "PORTA/device_credential/v1";
@@ -120,8 +128,22 @@ public static class Secrets
 
     public static string GetSecretsDirectoryPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, RootDirectoryName, SecretsDirectoryName);
+        string directory = IsStoreRuntime
+            ? AgentDataPaths.GetPath(SecretsDirectoryName)
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                RootDirectoryName,
+                SecretsDirectoryName);
+
+        if (IsStoreRuntime)
+        {
+            Directory.CreateDirectory(directory);
+            MigrateLegacySecretFileIfNeeded(InstallSecretFileName, directory);
+            MigrateLegacySecretFileIfNeeded(ApiTokenFileName, directory);
+            MigrateLegacySecretFileIfNeeded(DeviceCredentialFileName, directory);
+        }
+
+        return directory;
     }
 
     public static string GetInstallSecretPath()
@@ -265,7 +287,7 @@ public static class Secrets
             try
             {
                 byte[] protectedBytes = File.ReadAllBytes(path);
-                byte[] plain = ProtectedData.Unprotect(protectedBytes, DeviceCredentialEntropy, ProtectionScope);
+                byte[] plain = UnprotectWithCompatibleScope(protectedBytes, DeviceCredentialEntropy);
                 DeviceCredentialDocument? document = JsonSerializer.Deserialize<DeviceCredentialDocument>(
                     Encoding.UTF8.GetString(plain));
 
@@ -343,7 +365,10 @@ public static class Secrets
     {
         string directory = GetSecretsDirectoryPath();
         Directory.CreateDirectory(directory);
-        TryHardenDirectoryAcl(directory);
+        if (!IsStoreRuntime)
+        {
+            TryHardenDirectoryAcl(directory);
+        }
     }
 
     private static byte[] ReadExistingSecretBytes(
@@ -373,7 +398,16 @@ public static class Secrets
                 detail: "unprotected_secret_length_not_32");
         }
 
-        TryHardenFileAcl(path);
+        if (!IsStoreRuntime)
+        {
+            TryHardenFileAcl(path);
+        }
+        else
+        {
+            // Re-protect legacy machine-scoped data for the current Windows user.
+            byte[] currentUserBytes = Protect(secretBytes, entropy);
+            WriteProtectedBytesAtomic(secretName, path, currentUserBytes, readErrorCode);
+        }
         return secretBytes;
     }
 
@@ -416,7 +450,7 @@ public static class Secrets
             }
 
             byte[] protectedBytes = Convert.FromBase64String(legacy.InstallSecretProtected);
-            byte[] unprotected = ProtectedData.Unprotect(protectedBytes, InstallSecretEntropy, ProtectionScope);
+            byte[] unprotected = UnprotectWithCompatibleScope(protectedBytes, InstallSecretEntropy);
             return unprotected.Length == 32 ? unprotected : null;
         }
         catch
@@ -433,7 +467,7 @@ public static class Secrets
             if (legacy != null && !string.IsNullOrWhiteSpace(legacy.ApiTokenProtected))
             {
                 byte[] protectedBytes = Convert.FromBase64String(legacy.ApiTokenProtected);
-                byte[] unprotected = ProtectedData.Unprotect(protectedBytes, ApiTokenEntropy, ProtectionScope);
+                byte[] unprotected = UnprotectWithCompatibleScope(protectedBytes, ApiTokenEntropy);
                 if (unprotected.Length == 32)
                 {
                     return unprotected;
@@ -462,7 +496,7 @@ public static class Secrets
             if (!string.IsNullOrWhiteSpace(doc.AuthTokenProtected))
             {
                 byte[] protectedBytes = Convert.FromBase64String(doc.AuthTokenProtected);
-                byte[] unprotected = ProtectedData.Unprotect(protectedBytes, ApiTokenEntropy, ProtectionScope);
+                byte[] unprotected = UnprotectWithCompatibleScope(protectedBytes, ApiTokenEntropy);
                 if (unprotected.Length == 32)
                 {
                     return unprotected;
@@ -512,6 +546,39 @@ public static class Secrets
     private static byte[] Protect(byte[] plain, byte[] entropy)
     {
         return ProtectedData.Protect(plain, entropy, ProtectionScope);
+    }
+
+    private static byte[] UnprotectWithCompatibleScope(byte[] protectedBytes, byte[] entropy)
+    {
+        try
+        {
+            return ProtectedData.Unprotect(protectedBytes, entropy, ProtectionScope);
+        }
+        catch when (IsStoreRuntime)
+        {
+            // Read existing MSI LocalMachine DPAPI data once; callers persist it as CurrentUser.
+            return ProtectedData.Unprotect(protectedBytes, entropy, DataProtectionScope.LocalMachine);
+        }
+    }
+
+    private static void MigrateLegacySecretFileIfNeeded(string fileName, string destinationDirectory)
+    {
+        string destination = Path.Combine(destinationDirectory, fileName);
+        if (File.Exists(destination))
+        {
+            return;
+        }
+
+        string legacyDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            RootDirectoryName,
+            SecretsDirectoryName);
+        string source = Path.Combine(legacyDirectory, fileName);
+        if (File.Exists(source))
+        {
+            // Copy, never move: preserve the existing MSI installation and its credentials.
+            File.Copy(source, destination, overwrite: false);
+        }
     }
 
     private static byte[] UnprotectRequired(
