@@ -1,3 +1,4 @@
+using Porta.Agent.Common.Runtime;
 ﻿using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -3162,50 +3163,42 @@ public sealed class AgentCoreController : IAgentCoreController
 
     private static string BuildConsentPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", ConsentFileName);
+        return AgentDataPaths.GetPath(ConsentFileName);
     }
 
     private static string BuildSettingsPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", SettingsFileName);
+        return AgentDataPaths.GetPath(SettingsFileName);
     }
 
     private static string BuildLogPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", ServiceLogFileName);
+        return AgentDataPaths.GetPath(ServiceLogFileName);
     }
 
     private static string BuildTrayLogPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", TrayLogFileName);
+        return AgentDataPaths.GetPath(TrayLogFileName);
     }
 
     private static string BuildUiLogPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", UiLogFileName);
+        return AgentDataPaths.GetPath(UiLogFileName);
     }
 
     private static string BuildExportRootPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "exports");
+        return AgentDataPaths.GetPath("exports");
     }
 
     private static string BuildLocalApiRuntimeSettingsPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "security", "local-api.runtime.json");
+        return AgentDataPaths.GetPath("security", "local-api.runtime.json");
     }
 
     private static string BuildLocalApiEndpointPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "local-api.endpoint.json");
+        return AgentDataPaths.GetPath("local-api.endpoint.json");
     }
 
     private static SettingsStateRecord CreateDefaultSettingsState()
