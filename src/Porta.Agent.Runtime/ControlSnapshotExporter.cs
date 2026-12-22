@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Porta.Agent.Common.Contracts;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.Runtime.Diagnostics;
 
 namespace Porta.Agent.Runtime;
@@ -13,10 +14,7 @@ internal sealed class ControlSnapshotExporter
     public ControlSnapshotExporter(string? path = null)
     {
         _path = string.IsNullOrWhiteSpace(path)
-            ? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "PortaAgent",
-                "control-snapshots.ndjson")
+            ? AgentDataPaths.GetPath("control-snapshots.ndjson")
             : path;
     }
 
