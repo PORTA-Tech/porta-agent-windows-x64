@@ -416,7 +416,7 @@ public static class Secrets
         {
             // Re-protect legacy machine-scoped data for the current Windows user.
             byte[] currentUserBytes = Protect(secretBytes, entropy);
-            WriteProtectedBytesAtomic(secretName, path, currentUserBytes, readErrorCode);
+            RewriteProtectedBytesAtomic(path, currentUserBytes);
         }
         return secretBytes;
     }
