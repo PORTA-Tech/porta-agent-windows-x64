@@ -185,6 +185,13 @@ internal sealed class AgentService : IHostedService, IDisposable
             catch
             {
             }
+
+            if (AgentDataPaths.IsStoreRuntime)
+            {
+                // A Store agent without its local API is not a usable runtime. Let the
+                // process fail visibly instead of remaining alive in a broken half-started state.
+                throw;
+            }
         }
     }
 
@@ -193,8 +200,7 @@ internal sealed class AgentService : IHostedService, IDisposable
         string userAgentPath = Path.Combine(AppContext.BaseDirectory, "Porta.UserAgent.exe");
         if (!File.Exists(userAgentPath))
         {
-            Console.Error.WriteLine("store_user_agent_missing");
-            return;
+            throw new FileNotFoundException("The packaged user agent is missing.", userAgentPath);
         }
 
         try
@@ -208,11 +214,13 @@ internal sealed class AgentService : IHostedService, IDisposable
                 Arguments = "--startup-source=msix --launch-reason=package-startup"
             };
             startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
-            _storeUserAgentProcess = Process.Start(startInfo);
+            _storeUserAgentProcess = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Windows did not create the packaged user-agent process.");
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"store_user_agent_start_failed error={ex.GetType().Name}:{ex.Message}");
+            throw;
         }
     }
 
