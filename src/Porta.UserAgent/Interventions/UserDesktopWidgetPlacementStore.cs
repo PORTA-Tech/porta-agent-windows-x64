@@ -81,8 +81,7 @@ internal sealed class UserDesktopWidgetPlacementStore
 
     private static string BuildPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(root, "PortaAgent", "user-agent.desktop-widget-placement.v1.json");
+        return AgentDataPaths.GetUserPath("user-agent.desktop-widget-placement.v1.json");
     }
 
     private sealed record PersistedPlacementEnvelope(double Left, double Top);
