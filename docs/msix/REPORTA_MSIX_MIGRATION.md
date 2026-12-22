@@ -84,6 +84,7 @@ The Store runtime branch now includes the following implementation work:
 
 - The packaged app starts the agent as a normal user process; Store mode does not register the Windows service.
 - Packaged startup checks for the existing MSI installation and blocks Store startup until that installation is removed, preventing two agents from tracking and sending reports at the same time.
+- Packaged startup preserves a user/machine-configured backend URL and otherwise applies the same HTTPS control-plane default as the existing MSI installer.
 - Store worker composition excludes the cross-session user-agent watchdog, Defender exclusion worker, and MSI updater. The existing MSI composition remains available.
 - The Store data root is per-user. Legacy files from the MSI ProgramData root and the previous per-user LocalAppData root are copied into it without moving or deleting the originals.
 - The core SQLite database is migrated with SQLite's online backup API and checked with `PRAGMA integrity_check`; this avoids a plain file copy that could miss committed WAL data.
