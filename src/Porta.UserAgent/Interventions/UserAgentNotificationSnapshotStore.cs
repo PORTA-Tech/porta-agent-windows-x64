@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using Porta.Agent.Core.Outputs;
 
+using Porta.Agent.Common.Runtime;
 namespace Porta.UserAgent.Interventions;
 
 internal sealed class UserAgentNotificationSnapshotStore : IUserAgentNotificationSnapshotStore
