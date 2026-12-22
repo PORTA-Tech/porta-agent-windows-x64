@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Porta.Agent.Core.Db;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Core;
 
@@ -281,8 +282,7 @@ public sealed class AgentRecordedCaptureExporter
 
     public static string GetDefaultOutputRoot()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "video-captures");
+        return AgentDataPaths.GetPath("video-captures");
     }
 
     private static void WriteJsonFile<T>(string path, T payload)
