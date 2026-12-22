@@ -52,6 +52,7 @@ public sealed class AgentDataPathsTests
 
         Assert.Equal(Path.GetFullPath(@"D:\ReportaTestData"), actual);
     }
+
     [Fact]
     public void LegacyFileMigration_CopiesExistingFileWithoutRemovingSource()
     {
@@ -61,7 +62,7 @@ public sealed class AgentDataPathsTests
         string legacyFile = Path.Combine(legacyRoot, "security", "settings.json");
         string destinationFile = Path.Combine(destinationRoot, "security", "settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(legacyFile)!);
-        File.WriteAllText(legacyFile, "{\\"port\\":17887}");
+        File.WriteAllText(legacyFile, """{"port":17887}""");
 
         try
         {
