@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Porta.Agent.Common.Runtime;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -149,6 +150,10 @@ public partial class App : Application
         {
             return;
         }
+
+        Environment.SetEnvironmentVariable(
+            AgentDataPaths.RuntimeModeEnvironmentVariable,
+            AgentDataPaths.StoreRuntimeMode);
 
         string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
         if (!File.Exists(agentPath))
@@ -325,6 +330,11 @@ internal static class ControlCenterFileLog
 
     private static string BuildCommonLogPath()
     {
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            return AgentDataPaths.GetPath("control-center.log");
+        }
+
         string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         return Path.Combine(root, "PortaAgent", "control-center.log");
     }
