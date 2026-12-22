@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 using System.Threading;
 using System.Diagnostics;
 
@@ -159,8 +160,7 @@ public sealed class UserAgentSessionContextStore : IUserAgentSessionContextStore
             return Path.GetFullPath(explicitPath);
         }
 
-        string root = System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", FileName);
+        return AgentDataPaths.GetPath(FileName);
     }
 
     private static string NormalizeCaptureContext(string? captureContext)
