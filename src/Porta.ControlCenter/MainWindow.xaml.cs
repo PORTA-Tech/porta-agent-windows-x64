@@ -4552,7 +4552,7 @@ public partial class MainWindow : Window
 
     private static string BuildLocalStatePath(string fileName)
     {
-        return AgentDataPaths.GetPath(fileName);
+        return AgentDataPaths.GetUserPath(fileName);
     }
 
     private static string ComputeMostVolatileHour(IReadOnlyList<LocalApiCurrentSnapshotResponse> snapshots)
