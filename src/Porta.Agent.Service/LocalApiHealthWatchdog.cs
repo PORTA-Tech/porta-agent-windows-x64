@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.LocalApi;
 
 namespace Porta.Agent.Service;
@@ -59,10 +60,23 @@ internal sealed class LocalApiHealthWatchdog : BackgroundService
 
                 if (_failureCount >= MaxFailures)
                 {
-                    _logger.LogCritical(
-                        "local_api_health_watchdog triggering self-restart after {Count} consecutive failures",
-                        _failureCount);
-                    Environment.Exit(1);
+                    if (AgentDataPaths.IsStoreRuntime)
+                    {
+                        // The MSI service manager restarts ari.exe after this exit. A Store
+                        // process has no SCM supervisor, so exiting here would permanently
+                        // stop tracking until the user reopened Reporta. Keep the agent alive
+                        // and continue probing; transient API recovery can still be detected.
+                        _logger.LogError(
+                            "local_api_health_watchdog: Store local API remains unavailable; keeping agent process alive because no Windows service recovery is configured");
+                        _failureCount = 0;
+                    }
+                    else
+                    {
+                        _logger.LogCritical(
+                            "local_api_health_watchdog triggering self-restart after {Count} consecutive failures",
+                            _failureCount);
+                        Environment.Exit(1);
+                    }
                 }
             }
         }
