@@ -11,7 +11,8 @@ internal static class DbPaths
         Directory.CreateDirectory(directory);
         string destinationPath = Path.Combine(directory, "core-state.db");
 
-        if (AgentDataPaths.IsStoreRuntime)
+        if (AgentDataPaths.IsStoreRuntime
+            && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(AgentDataPaths.DataRootEnvironmentVariable)))
         {
             string legacyPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
