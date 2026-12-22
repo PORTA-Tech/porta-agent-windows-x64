@@ -158,7 +158,7 @@ public static class AgentDataPaths
     private static bool HasNoExplicitDataRootOverride() =>
         string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable(DataRootEnvironmentVariable));
 
-    private static void TryMigrateLegacyFile(string destinationPath, string legacyRoot, string[] relativeSegments)
+    internal static void TryMigrateLegacyFile(string destinationPath, string legacyRoot, string[] relativeSegments)
     {
         // Log files are append-only diagnostics, not durable product state. Avoid copying a
         // log while the MSI process may still be appending to it.
