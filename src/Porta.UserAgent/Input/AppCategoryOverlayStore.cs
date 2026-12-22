@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Porta.Agent.Common.Analysis;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.UserAgent.Input;
 
@@ -30,8 +31,7 @@ internal static class AppCategoryOverlayStore
     {
         try
         {
-            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            string path = Path.Combine(root, "PortaAgent", OverlayFileName);
+            string path = AgentDataPaths.GetPath(OverlayFileName);
             if (!File.Exists(path))
             {
                 return;
