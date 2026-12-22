@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Service.Fleet;
 
@@ -53,8 +54,7 @@ internal static class UserAgentLogTailReader
     {
         try
         {
-            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            string path = Path.Combine(root, "PortaAgent", "user-agent.log");
+            string path = AgentDataPaths.GetPath("user-agent.log");
             if (!File.Exists(path))
             {
                 return null;
