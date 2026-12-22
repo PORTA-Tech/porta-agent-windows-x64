@@ -581,6 +581,16 @@ public sealed class UserDesktopWidgetPresenterTests
             presenter = BuildPresenter(dir, hidePath);
             presenter.TryUpdateWidgetState(BuildSampleWidgetState(), out _);
 
+            // The first WPF window on a cold shared CI runner can take longer than the
+            // presenter's 3-second dispatch-ready window. TryUpdateWidgetState may therefore
+            // return before the background STA thread has published its window. Wait for the
+            // actual creation rather than racing the private-field assertion.
+            Assert.True(
+                SpinWait.SpinUntil(
+                    () => HasPrivateFieldValue(presenter, "_widgetWindow"),
+                    TimeSpan.FromSeconds(60)),
+                "Timed out waiting for the hidden widget window to be created.");
+
             UserDesktopWidgetWindow window =
                 GetPrivateField<UserDesktopWidgetWindow>(presenter, "_widgetWindow");
             Assert.False(
@@ -874,6 +884,12 @@ public sealed class UserDesktopWidgetPresenterTests
         catch
         {
         }
+    }
+
+    private static bool HasPrivateFieldValue(object target, string fieldName)
+    {
+        FieldInfo? field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+        return field?.GetValue(target) is not null;
     }
 
     private static T GetPrivateField<T>(object target, string fieldName)
