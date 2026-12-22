@@ -104,7 +104,6 @@ internal sealed class UserAgentNotificationSnapshotStore : IUserAgentNotificatio
             return Path.GetFullPath(explicitPath);
         }
 
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(root, "PortaAgent", "notification-snapshot.v1.json");
+        return AgentDataPaths.GetUserPath("notification-snapshot.v1.json");
     }
 }
