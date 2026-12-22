@@ -51,10 +51,16 @@ internal static class DbPaths
             var sourceBuilder = new SqliteConnectionStringBuilder
             {
                 DataSource = legacyPath,
-                Mode = SqliteOpenMode.ReadOnly
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            };
+            var destinationBuilder = new SqliteConnectionStringBuilder
+            {
+                DataSource = temporaryPath,
+                Pooling = false
             };
             using (var source = new SqliteConnection(sourceBuilder.ToString()))
-            using (var destination = new SqliteConnection($"Data Source={temporaryPath}"))
+            using (var destination = new SqliteConnection(destinationBuilder.ToString()))
             {
                 source.Open();
                 destination.Open();
@@ -65,7 +71,8 @@ internal static class DbPaths
                 new SqliteConnectionStringBuilder
                 {
                     DataSource = temporaryPath,
-                    Mode = SqliteOpenMode.ReadOnly
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = false
                 }.ToString()))
             {
                 validation.Open();
