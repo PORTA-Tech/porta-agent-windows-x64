@@ -1,6 +1,7 @@
 namespace Porta.UserAgent;
 
 using System.IO;
+using Porta.Agent.Common.Runtime;
 
 /// <summary>
 /// The user agent's own log.
@@ -127,13 +128,11 @@ internal static class UserAgentFileLog
 
     private static string BuildCommonLogPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "user-agent.log");
+        return AgentDataPaths.GetPath("user-agent.log");
     }
 
     private static string BuildUserLogPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(root, "PortaAgent", "user-agent.log");
+        return AgentDataPaths.GetPath("user-agent.log");
     }
 }
