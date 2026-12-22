@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Porta.Agent.Common.Analysis;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.UserAgent.Input;
 
@@ -79,10 +80,7 @@ internal static class FocusAppLabelStore
         {
             string path = DirectoryOverrideForTests is { Length: > 0 } overrideDir
                 ? Path.Combine(overrideDir, fileName)
-                : Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                    "PortaAgent",
-                    fileName);
+                : AgentDataPaths.GetPath(fileName);
             string? directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
