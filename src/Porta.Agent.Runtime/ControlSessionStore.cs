@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using Porta.Agent.Common.State;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.Runtime.Diagnostics;
 
 namespace Porta.Agent.Runtime;
@@ -20,10 +21,7 @@ internal sealed class ControlSessionStore
     public ControlSessionStore(string? path = null)
     {
         _path = string.IsNullOrWhiteSpace(path)
-            ? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "PortaAgent",
-                "control-session.json")
+            ? AgentDataPaths.GetPath("control-session.json")
             : path;
         _backupPath = $"{_path}.bak";
     }
