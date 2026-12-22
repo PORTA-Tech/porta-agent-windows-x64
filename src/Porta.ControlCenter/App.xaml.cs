@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -37,6 +39,8 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        StartPackagedAgentRuntime();
 
         ControlCenterActivationTarget startupTarget = ControlCenterActivationRequestStore.ParseArgs(e.Args);
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
@@ -138,6 +142,49 @@ public partial class App : Application
 
         base.OnExit(e);
     }
+
+    private static void StartPackagedAgentRuntime()
+    {
+        if (!IsPackagedProcess())
+        {
+            return;
+        }
+
+        string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
+        if (!File.Exists(agentPath))
+        {
+            ControlCenterFileLog.Error("packaged_agent_runtime_missing", null);
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = agentPath,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.Environment["PORTA_RUNTIME_MODE"] = "store";
+            Process.Start(startInfo);
+            ControlCenterFileLog.Info("packaged_agent_runtime_start_requested");
+        }
+        catch (Exception ex)
+        {
+            ControlCenterFileLog.Error("packaged_agent_runtime_start_failed", ex);
+        }
+    }
+
+    private static bool IsPackagedProcess()
+    {
+        uint length = 0;
+        int result = GetCurrentPackageFullName(ref length, null);
+        return result == 0 || result == 122; // ERROR_SUCCESS or ERROR_INSUFFICIENT_BUFFER
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetCurrentPackageFullName(ref uint packageFullNameLength, StringBuilder? packageFullName);
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
