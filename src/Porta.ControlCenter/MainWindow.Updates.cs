@@ -103,7 +103,12 @@ public partial class MainWindow
         // download/PowerShell installer flow from a packaged installation.
         if (AgentDataPaths.IsStoreRuntime)
         {
-            AccountUpdateBanner.Visibility = Visibility.Collapsed;
+            AccountUpdateBanner.Visibility = Visibility.Visible;
+            AccountUpdateTitleText.Text = "Reporta updates";
+            AccountUpdateBodyText.Text = "Updates for this version are delivered through Microsoft Store.";
+            AccountUpdateStatusText.Text = "Open Microsoft Store > Library > Get updates to check for a newer version.";
+            AccountInstallUpdateButton.Visibility = Visibility.Collapsed;
+            AccountDismissUpdateButton.Visibility = Visibility.Collapsed;
             AccountInstallUpdateButton.IsEnabled = false;
             AccountDismissUpdateButton.IsEnabled = false;
             AccountNavUpdateBadgeBorder.Visibility = Visibility.Collapsed;
@@ -121,6 +126,8 @@ public partial class MainWindow
 
         bool hasUpdate = _latestWindowsRelease != null;
 
+        AccountInstallUpdateButton.Visibility = Visibility.Visible;
+        AccountDismissUpdateButton.Visibility = Visibility.Visible;
         AccountUpdateBanner.Visibility = hasUpdate ? Visibility.Visible : Visibility.Collapsed;
         AccountInstallUpdateButton.IsEnabled = hasUpdate && !_updateInstallInProgress;
         AccountDismissUpdateButton.IsEnabled = hasUpdate && !_updateInstallInProgress;
