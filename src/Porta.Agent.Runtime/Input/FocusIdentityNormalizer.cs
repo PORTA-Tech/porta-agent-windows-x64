@@ -2,16 +2,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using Porta.Agent.Core.Security;
 
 namespace Porta.Agent.Runtime.Input;
 
 internal static class FocusIdentityNormalizer
 {
-    private const string RootDirectoryName = "PORTA";
-    private const string SecretsDirectoryName = "secrets";
-    private const string InstallSecretFileName = "install_secret.bin";
-    private const string InstallSecretEntropyContext = "PORTA/install_secret/v1";
-    private static readonly byte[] InstallSecretEntropy = Encoding.UTF8.GetBytes(InstallSecretEntropyContext);
     private static readonly Lazy<byte[]> InstallSecret = new(LoadInstallSecret, isThreadSafe: true);
     private static readonly ConcurrentDictionary<uint, CacheItem> Cache = new();
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
@@ -72,19 +68,9 @@ internal static class FocusIdentityNormalizer
     {
         try
         {
-            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            string path = Path.Combine(root, RootDirectoryName, SecretsDirectoryName, InstallSecretFileName);
-            if (!File.Exists(path))
-            {
-                return BuildFallbackKey();
-            }
-
-            byte[] protectedBytes = File.ReadAllBytes(path);
-            byte[] secret = ProtectedData.Unprotect(
-                protectedBytes,
-                InstallSecretEntropy,
-                DataProtectionScope.LocalMachine);
-
+            // Use the shared secret store so MSI and Store builds resolve the same
+            // install identity, including the Store CurrentUser DPAPI migration path.
+            byte[] secret = Secrets.GetInstallSecret();
             return secret.Length == 32 ? secret : BuildFallbackKey();
         }
         catch
