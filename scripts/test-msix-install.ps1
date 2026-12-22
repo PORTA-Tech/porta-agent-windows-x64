@@ -15,6 +15,7 @@ $publisher = "CN=Reporta Package Test"
 $packageName = "Reporta.Package.Test"
 $certificate = $null
 $installedPackage = $null
+$launchedApp = $false
 $trustedStores = @(
     "Cert:\LocalMachine\TrustedPeople",
     "Cert:\LocalMachine\Root"
@@ -62,9 +63,67 @@ try {
         throw "Installed package publisher mismatch. Expected '$publisher', got '$($installedPackage.Publisher)'."
     }
 
-    Write-Host "MSIX install smoke test passed: $($installedPackage.PackageFullName)" -ForegroundColor Green
+    # Activate through the Windows AppsFolder entry so the process receives its MSIX
+    # package identity. Launching the executable by filesystem path would not prove this.
+    $appUserModelId = "$($installedPackage.PackageFamilyName)!App"
+    $explorer = Join-Path $env:WINDIR "explorer.exe"
+    Start-Process -FilePath $explorer -ArgumentList "shell:AppsFolder\$appUserModelId"
+    $launchedApp = $true
+
+    $deadline = (Get-Date).AddSeconds(60)
+    $controlCenter = $null
+    $agent = $null
+    $apiReady = $false
+    $endpointPath = Join-Path $env:LOCALAPPDATA "Reporta\AgentData\local-api.endpoint.json"
+
+    while ((Get-Date) -lt $deadline) {
+        $controlCenter = Get-Process -Name "Porta.ControlCenter" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $agent = Get-Process -Name "ari" -ErrorAction SilentlyContinue | Select-Object -First 1
+
+        if (Test-Path -LiteralPath $endpointPath) {
+            try {
+                $endpoint = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$($endpoint.Port)/healthz" -TimeoutSec 3 -UseBasicParsing
+                if ($response.StatusCode -eq 200) {
+                    $apiReady = $true
+                }
+            }
+            catch {
+                # Startup is asynchronous; retry until the deadline.
+            }
+        }
+
+        if ($controlCenter -and $agent -and $apiReady) {
+            break
+        }
+
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $controlCenter) {
+        throw "The installed Reporta Control Center did not launch within 60 seconds."
+    }
+    if (-not $agent) {
+        throw "The installed Reporta background agent did not start within 60 seconds."
+    }
+    if (-not $apiReady) {
+        throw "The installed Reporta local API did not return a healthy response within 60 seconds."
+    }
+
+    Write-Host "MSIX install and launch smoke test passed: $($installedPackage.PackageFullName)" -ForegroundColor Green
+    Write-Host "Control Center PID: $($controlCenter.Id); agent PID: $($agent.Id); local API health: HTTP 200"
 }
 finally {
+    if ($launchedApp) {
+        foreach ($processName in @("Porta.ControlCenter", "ari", "Porta.UserAgent")) {
+            Get-Process -Name $processName -ErrorAction SilentlyContinue | ForEach-Object {
+                try { $_.Kill() } catch { }
+                $_.Dispose()
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+
     if ($installedPackage) {
         Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction SilentlyContinue
     }
