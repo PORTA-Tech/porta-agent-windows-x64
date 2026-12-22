@@ -32,6 +32,20 @@ jobs:
         shell: pwsh
         run: ./scripts/test-gate.ps1 -Configuration Release
 
+      # Build a package with a disposable test identity. This validates packaging mechanics only;
+      # the real Partner Center identity is supplied for the Store submission build.
+      - name: Build and validate Reporta MSIX package layout
+        shell: pwsh
+        run: |
+          ./packaging/Reporta.Package/build-msix.ps1 -PackageIdentityName "Reporta.Package.Test" -Publisher "CN=Reporta Package Test" -PublisherDisplayName "PORTA" -Configuration Release
+
+      - name: Upload unsigned MSIX structural test
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporta-msix-unsigned-structural-test
+          path: artifacts/msix/Reporta_x64.msix
+          if-no-files-found: error
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
