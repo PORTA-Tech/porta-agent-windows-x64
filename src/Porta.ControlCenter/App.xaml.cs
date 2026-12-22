@@ -173,6 +173,31 @@ public partial class App : Application
             AgentDataPaths.RuntimeModeEnvironmentVariable,
             AgentDataPaths.StoreRuntimeMode);
 
+        // The MSI installer previously supplied this machine-level default. The Store
+        // package must provide the same default itself after the MSI is uninstalled.
+        string? configuredBackendUrl = Environment.GetEnvironmentVariable("PORTA_BACKEND_URL");
+        if (string.IsNullOrWhiteSpace(configuredBackendUrl))
+        {
+            configuredBackendUrl = Environment.GetEnvironmentVariable(
+                "PORTA_BACKEND_URL",
+                EnvironmentVariableTarget.User);
+        }
+
+        if (string.IsNullOrWhiteSpace(configuredBackendUrl))
+        {
+            configuredBackendUrl = Environment.GetEnvironmentVariable(
+                "PORTA_BACKEND_URL",
+                EnvironmentVariableTarget.Machine);
+        }
+
+        if (string.IsNullOrWhiteSpace(configuredBackendUrl))
+        {
+            Environment.SetEnvironmentVariable(
+                "PORTA_BACKEND_URL",
+                "https://porta-control-plane.onrender.com",
+                EnvironmentVariableTarget.Process);
+        }
+
         string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
         if (!File.Exists(agentPath))
         {
