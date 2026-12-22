@@ -398,7 +398,18 @@ public static class Secrets
             throw FailClosed(readErrorCode, secretName, path, ex);
         }
 
-        byte[] secretBytes = UnprotectRequired(protectedBytes, entropy, readErrorCode, secretName, path);
+        byte[] secretBytes;
+        try
+        {
+            // Store mode first attempts CurrentUser DPAPI, then falls back to the MSI
+            // LocalMachine scope for a one-time migration. The caller below rewrites
+            // the file using CurrentUser protection only after decryption succeeds.
+            secretBytes = UnprotectWithCompatibleScope(protectedBytes, entropy);
+        }
+        catch (Exception ex)
+        {
+            throw FailClosed(readErrorCode, secretName, path, ex);
+        }
         if (secretBytes.Length != 32)
         {
             throw FailClosed(
