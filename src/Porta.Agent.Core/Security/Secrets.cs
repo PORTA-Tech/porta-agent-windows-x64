@@ -298,6 +298,16 @@ public static class Secrets
                     return new DeviceCredentialReadResult(false, null, null, "DEVICE_CREDENTIAL_INVALID");
                 }
 
+                if (IsStoreRuntime)
+                {
+                    byte[] currentUserPlain = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(document));
+                    byte[] currentUserProtected = ProtectedData.Protect(
+                        currentUserPlain,
+                        DeviceCredentialEntropy,
+                        DataProtectionScope.CurrentUser);
+                    RewriteProtectedBytesAtomic(path, currentUserProtected);
+                }
+
                 var result = new DeviceCredentialReadResult(true, document.DeviceId, document.DeviceSecret, null);
                 if (pathOverride == null)
                 {
@@ -541,6 +551,22 @@ public static class Secrets
     {
         string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         return Path.Combine(root, LegacyRootDirectoryName, "security");
+    }
+
+    private static void RewriteProtectedBytesAtomic(string path, byte[] protectedBytes)
+    {
+        string directory = Path.GetDirectoryName(path) ?? GetSecretsDirectoryPath();
+        Directory.CreateDirectory(directory);
+        string tempPath = Path.Combine(directory, $"{Path.GetFileName(path)}.{Guid.NewGuid():N}.migration.tmp");
+        try
+        {
+            File.WriteAllBytes(tempPath, protectedBytes);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
     }
 
     private static byte[] Protect(byte[] plain, byte[] entropy)
