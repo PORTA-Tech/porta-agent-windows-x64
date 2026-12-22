@@ -52,4 +52,61 @@ public sealed class AgentDataPathsTests
 
         Assert.Equal(Path.GetFullPath(@"D:\ReportaTestData"), actual);
     }
+    [Fact]
+    public void LegacyFileMigration_CopiesExistingFileWithoutRemovingSource()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "reporta-path-migration-tests", Guid.NewGuid().ToString("N"));
+        string legacyRoot = Path.Combine(root, "legacy");
+        string destinationRoot = Path.Combine(root, "store");
+        string legacyFile = Path.Combine(legacyRoot, "security", "settings.json");
+        string destinationFile = Path.Combine(destinationRoot, "security", "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(legacyFile)!);
+        File.WriteAllText(legacyFile, "{\\"port\\":17887}");
+
+        try
+        {
+            AgentDataPaths.TryMigrateLegacyFile(
+                destinationFile,
+                legacyRoot,
+                new[] { "security", "settings.json" });
+
+            Assert.Equal(File.ReadAllText(legacyFile), File.ReadAllText(destinationFile));
+            Assert.True(File.Exists(legacyFile));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void LegacyFileMigration_DoesNotOverwriteExistingStoreFile()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "reporta-path-migration-tests", Guid.NewGuid().ToString("N"));
+        string legacyRoot = Path.Combine(root, "legacy");
+        string destinationRoot = Path.Combine(root, "store");
+        string legacyFile = Path.Combine(legacyRoot, "settings.json");
+        string destinationFile = Path.Combine(destinationRoot, "settings.json");
+        Directory.CreateDirectory(legacyRoot);
+        Directory.CreateDirectory(destinationRoot);
+        File.WriteAllText(legacyFile, "legacy");
+        File.WriteAllText(destinationFile, "store");
+
+        try
+        {
+            AgentDataPaths.TryMigrateLegacyFile(destinationFile, legacyRoot, new[] { "settings.json" });
+            Assert.Equal("store", File.ReadAllText(destinationFile));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
 }
