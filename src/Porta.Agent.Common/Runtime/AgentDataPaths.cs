@@ -57,6 +57,34 @@ public static class AgentDataPaths
         return Path.GetFullPath(Path.Combine(commonApplicationDataRoot, "PortaAgent"));
     }
 
+    /// <summary>
+    /// Resolves per-user preference/log state. Store mode keeps it inside the Reporta
+    /// per-user data root; the existing MSI channel retains its historical LocalAppData path.
+    /// </summary>
+    public static string GetUserPath(params string[] relativeSegments)
+    {
+        ArgumentNullException.ThrowIfNull(relativeSegments);
+
+        string root = IsStoreRuntime
+            ? GetRootDirectory()
+            : Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                "PortaAgent");
+
+        string path = root;
+        foreach (string segment in relativeSegments)
+        {
+            if (string.IsNullOrWhiteSpace(segment) || Path.IsPathRooted(segment))
+            {
+                throw new ArgumentException("Data path segments must be non-empty relative paths.", nameof(relativeSegments));
+            }
+
+            path = Path.Combine(path, segment);
+        }
+
+        return path;
+    }
+
     public static string GetPath(params string[] relativeSegments)
     {
         ArgumentNullException.ThrowIfNull(relativeSegments);
