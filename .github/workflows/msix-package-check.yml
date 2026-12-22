@@ -1,0 +1,41 @@
+name: Reporta MSIX Package Check
+
+on:
+  push:
+    branches:
+      - msix-store-compatibility
+    paths:
+      - "packaging/Reporta.Package/**"
+      - ".github/workflows/msix-package-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build and validate unsigned MSIX layout
+        shell: pwsh
+        run: >
+          ./packaging/Reporta.Package/build-msix.ps1
+          -PackageIdentityName "Reporta.Package.Test"
+          -Publisher "CN=Reporta Package Test"
+          -PublisherDisplayName "PORTA"
+          -Configuration Release
+
+      - name: Upload structural test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporta-msix-unsigned-structural-test
+          path: artifacts/msix/Reporta_x64.msix
+          if-no-files-found: error
