@@ -6,9 +6,8 @@ using System.Text.Json;
 
 internal static class AppearancePreferenceStore
 {
-    internal static readonly string DirectoryPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "PortaAgent");
+    internal static readonly string DirectoryPath = Path.GetDirectoryName(
+        AgentDataPaths.GetUserPath("appearance-preferences.json"))!;
 
     internal static readonly string FilePath = Path.Combine(DirectoryPath, "appearance-preferences.json");
 
