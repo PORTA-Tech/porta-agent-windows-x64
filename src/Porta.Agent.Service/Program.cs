@@ -11,7 +11,11 @@ System.Threading.ThreadPool.SetMinThreads(workerThreads: 64, completionPortThrea
 // Group Policy refreshes strip Add-MpPreference exclusions every ~90 min; periodic renewal
 // ensures the exclusion survives without manual intervention.
 
-using SingleInstanceLease instanceLease = SingleInstanceLease.TryAcquire("Global\\PORTA.AriAgent.Service");
+bool storeRuntime = AgentDataPaths.IsStoreRuntime;
+string instanceName = storeRuntime
+    ? "Local\\PORTA.Reporta.Agent"
+    : "Global\\PORTA.AriAgent.Service";
+using SingleInstanceLease instanceLease = SingleInstanceLease.TryAcquire(instanceName);
 if (!instanceLease.HasHandle)
 {
     return;
@@ -33,10 +37,13 @@ builder.Services.Configure<HostOptions>(options =>
 
 builder.Services.AddHostedService<AgentService>();
 builder.Services.AddHostedService<LocalApiHealthWatchdog>();
-builder.Services.AddWindowsService(options =>
+if (!storeRuntime)
 {
-    options.ServiceName = "AriAgent";
-});
+    builder.Services.AddWindowsService(options =>
+    {
+        options.ServiceName = "AriAgent";
+    });
+}
 
 using IHost host = builder.Build();
 await host.RunAsync().ConfigureAwait(false);
