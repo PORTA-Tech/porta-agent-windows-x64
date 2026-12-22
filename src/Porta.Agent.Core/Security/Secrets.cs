@@ -42,7 +42,7 @@ public static class Secrets
 
     private static bool IsStoreRuntime =>
         string.Equals(
-            Environment.GetEnvironmentVariable(AgentDataPaths.RuntimeModeEnvironmentVariable)?.Trim(),
+            System.Environment.GetEnvironmentVariable(AgentDataPaths.RuntimeModeEnvironmentVariable)?.Trim(),
             AgentDataPaths.StoreRuntimeMode,
             StringComparison.OrdinalIgnoreCase);
     private const string InstallSecretEntropyContext = "PORTA/install_secret/v1";
@@ -131,7 +131,7 @@ public static class Secrets
         string directory = IsStoreRuntime
             ? AgentDataPaths.GetPath(SecretsDirectoryName)
             : Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData),
                 RootDirectoryName,
                 SecretsDirectoryName);
 
@@ -164,7 +164,7 @@ public static class Secrets
     public static string GetDeviceCredentialPath(string? pathOverride = null)
     {
         string? explicitPath = string.IsNullOrWhiteSpace(pathOverride)
-            ? Environment.GetEnvironmentVariable("PORTA_DEVICE_CREDENTIAL_PATH")
+            ? System.Environment.GetEnvironmentVariable("PORTA_DEVICE_CREDENTIAL_PATH")
             : pathOverride;
 
         if (!string.IsNullOrWhiteSpace(explicitPath))
@@ -358,7 +358,7 @@ public static class Secrets
 
     private static void EnsureCredentialDirectory(string path, string? pathOverride)
     {
-        if (pathOverride == null && Environment.GetEnvironmentVariable("PORTA_DEVICE_CREDENTIAL_PATH") == null)
+        if (pathOverride == null && System.Environment.GetEnvironmentVariable("PORTA_DEVICE_CREDENTIAL_PATH") == null)
         {
             EnsureSecretsDirectory();
             return;
@@ -549,7 +549,7 @@ public static class Secrets
 
     private static string GetLegacySecurityDirectoryPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        string root = Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData);
         return Path.Combine(root, LegacyRootDirectoryName, "security");
     }
 
@@ -596,7 +596,7 @@ public static class Secrets
         }
 
         string legacyDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData),
             RootDirectoryName,
             SecretsDirectoryName);
         string source = Path.Combine(legacyDirectory, fileName);
