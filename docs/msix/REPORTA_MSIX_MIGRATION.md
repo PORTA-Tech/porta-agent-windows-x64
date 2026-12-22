@@ -78,4 +78,19 @@ Prepare the existing Windows product in this repository for Microsoft Store dist
 
 **Not yet submission-ready:** the manifest still contains placeholder identity and publisher values. The temporary CI identity is for structural testing only and must never be submitted. The exact reserved identity and publisher from Partner Center must be inserted for the final Store package.
 
+### Phase B — implementation progress
+
+The Store runtime branch now includes the following implementation work:
+
+- The packaged app starts the agent as a normal user process; Store mode does not register the Windows service.
+- Store worker composition excludes the cross-session user-agent watchdog, Defender exclusion worker, and MSI updater. The existing MSI composition remains available.
+- The Store data root is per-user. Legacy files from the MSI ProgramData root and the previous per-user LocalAppData root are copied into it without moving or deleting the originals.
+- The core SQLite database is migrated with SQLite's online backup API and checked with `PRAGMA integrity_check`; this avoids a plain file copy that could miss committed WAL data.
+- Legacy LocalMachine DPAPI secrets can be read for migration and are rewritten with CurrentUser protection only after successful decryption.
+- Report-send/digest state, focus labels, app-category overlays, local API state, logs, and other runtime files now resolve through the shared data-path policy.
+- Database backups use the Store user's data folder and do not apply the MSI service's machine-wide ACL policy.
+- Regression tests cover per-user file migration, SQLite migration, DPAPI scope fallback, backup location, and Store-versus-MSI worker composition.
+
+**Still required before Phase B can be called complete:** the latest Windows validation run must pass; then the packaged app must be installed and exercised on a real Windows user session to verify first launch, device linking, activity capture, report sending, restart/upgrade, and uninstall behavior. The CI package-layout test is not a substitute for those runtime checks.
+
 Phase B runtime migration and end-to-end Store behavior verification remain in progress. A successful package-layout build alone does not establish Store certification or functional readiness.
