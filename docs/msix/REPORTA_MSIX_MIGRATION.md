@@ -62,3 +62,20 @@ Prepare the existing Windows product in this repository for Microsoft Store dist
 - Do not remove or reset current device credentials as a shortcut around DPAPI migration.
 - Do not claim Store readiness until the package builds and Store-mode end-to-end behavior is verified.
 - The Partner Center package identity/publisher is an external input and must be copied exactly from the existing Reporta product's Product Identity page.
+
+## Verified implementation status (2026-12-22)
+
+### Phase A — separate Store packaging path
+
+**Technical packaging scaffold: complete.** Verified on GitHub Actions:
+
+- The existing solution builds on a Windows runner.
+- The Store package script publishes the x64 app payload and creates an unsigned MSIX.
+- The script wraps the MSIX in a Partner Center `.msixupload` archive and validates that the archive contains the package.
+- The standalone package workflow completed successfully (run 51002598194); the uploaded artifact is `reporta-msix-unsigned-structural-test`.
+- The package-check workflow also completed successfully (run 51002581878).
+- The branch comparison against `main` shows no changes under `installer/`; the existing MSI installer files remain untouched.
+
+**Not yet submission-ready:** the manifest still contains placeholder identity and publisher values. The temporary CI identity is for structural testing only and must never be submitted. The exact reserved identity and publisher from Partner Center must be inserted for the final Store package.
+
+Phase B runtime migration and end-to-end Store behavior verification remain in progress. A successful package-layout build alone does not establish Store certification or functional readiness.
