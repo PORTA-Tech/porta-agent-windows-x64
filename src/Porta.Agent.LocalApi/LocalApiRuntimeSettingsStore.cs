@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using Porta.Agent.Core.Security;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.LocalApi;
 
@@ -203,20 +204,17 @@ public static class LocalApiRuntimeSettingsStore
 
     private static string GetSettingsPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "security", SettingsFileName);
+        return AgentDataPaths.GetPath("security", SettingsFileName);
     }
 
     private static string GetLegacySettingsPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", LegacySettingsFileName);
+        return AgentDataPaths.GetPath(LegacySettingsFileName);
     }
 
     private static string GetEndpointPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", EndpointFileName);
+        return AgentDataPaths.GetPath(EndpointFileName);
     }
 
     private static string ParseLoopbackHost(string? host)
