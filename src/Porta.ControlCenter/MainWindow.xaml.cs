@@ -1409,36 +1409,70 @@ public partial class MainWindow : Window
 
     private static async Task<bool> DeleteLocalDataDirectAsync()
     {
-        // Direct-file fallback: stop service, delete DB files, restart.
+        // Direct-file fallback: stop the active runtime, delete only the local database, then restart.
         return await Task.Run(() =>
         {
             try
             {
-                string dataDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                    "PortaAgent");
+                string dataDir = AgentDataPaths.GetRootDirectory();
+                bool wasRunning;
 
-                // Stop the service so it releases the DB file lock.
-                using var sc = new System.ServiceProcess.ServiceController("AriAgent");
-                bool wasRunning = sc.Status == System.ServiceProcess.ServiceControllerStatus.Running;
-                if (wasRunning)
+                if (AgentDataPaths.IsStoreRuntime)
                 {
-                    sc.Stop();
-                    sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(10));
+                    Process[] agents = Process.GetProcessesByName("ari");
+                    wasRunning = agents.Length > 0;
+                    foreach (Process process in agents)
+                    {
+                        using (process)
+                        {
+                            process.Kill(entireProcessTree: true);
+                            process.WaitForExit(10000);
+                        }
+                    }
+                }
+                else
+                {
+                    using var sc = new System.ServiceProcess.ServiceController("AriAgent");
+                    wasRunning = sc.Status == System.ServiceProcess.ServiceControllerStatus.Running;
+                    if (wasRunning)
+                    {
+                        sc.Stop();
+                        sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(10));
+                    }
                 }
 
                 foreach (string pattern in new[] { "core-state.db*", "core-state.legacy.db*" })
                 {
-                    foreach (string file in Directory.GetFiles(dataDir, pattern))
+                    if (Directory.Exists(dataDir))
                     {
-                        File.Delete(file);
+                        foreach (string file in Directory.GetFiles(dataDir, pattern))
+                        {
+                            File.Delete(file);
+                        }
                     }
                 }
 
                 if (wasRunning)
                 {
-                    sc.Start();
-                    sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
+                    if (AgentDataPaths.IsStoreRuntime)
+                    {
+                        string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
+                        var startInfo = new ProcessStartInfo
+                        {
+                            FileName = agentPath,
+                            WorkingDirectory = AppContext.BaseDirectory,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        };
+                        startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
+                        Process.Start(startInfo);
+                    }
+                    else
+                    {
+                        using var sc = new System.ServiceProcess.ServiceController("AriAgent");
+                        sc.Start();
+                        sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
+                    }
                 }
 
                 return true;
@@ -1452,7 +1486,7 @@ public partial class MainWindow : Window
 
     private void OpenLogsFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PortaAgent");
+        string path = AgentDataPaths.GetRootDirectory();
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
@@ -4518,8 +4552,7 @@ public partial class MainWindow : Window
 
     private static string BuildLocalStatePath(string fileName)
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(root, "PortaAgent", fileName);
+        return AgentDataPaths.GetPath(fileName);
     }
 
     private static string ComputeMostVolatileHour(IReadOnlyList<LocalApiCurrentSnapshotResponse> snapshots)
