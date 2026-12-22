@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Porta.Agent.Common\Porta.Agent.Common.csproj" />
+    <ProjectReference Include="..\Porta.Agent.Core\Porta.Agent.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
