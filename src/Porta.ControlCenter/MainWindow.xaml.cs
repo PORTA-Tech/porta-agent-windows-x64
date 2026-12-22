@@ -16,6 +16,7 @@ using Line = System.Windows.Shapes.Line;
 using Polyline = System.Windows.Shapes.Polyline;
 using ShapePath = System.Windows.Shapes.Path;
 using Porta.Agent.Common;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.LocalApi;
 using Porta.ControlCenter.Identity;
 
@@ -9605,6 +9606,16 @@ public partial class MainWindow : Window
 
     private static ServiceProbeResult ProbeServiceStatus()
     {
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            bool running = Process.GetProcessesByName("ari").Length > 0;
+            return new ServiceProbeResult(
+                Exists: true,
+                Running: running,
+                StatusText: running ? "Running" : "Stopped",
+                ErrorText: null);
+        }
+
         try
         {
             using var service = new ServiceController(AgentServiceName);
@@ -9635,6 +9646,41 @@ public partial class MainWindow : Window
 
     private static RestartResult RestartServiceInternal()
     {
+        if (AgentDataPaths.IsStoreRuntime)
+        {
+            try
+            {
+                foreach (Process process in Process.GetProcessesByName("ari"))
+                {
+                    using (process)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+
+                string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
+                if (!File.Exists(agentPath))
+                {
+                    return new RestartResult(false, "The packaged Reporta background process was not found.");
+                }
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = agentPath,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
+                Process.Start(startInfo);
+                return new RestartResult(true, "Reporta background process restart requested.");
+            }
+            catch (Exception ex)
+            {
+                return new RestartResult(false, $"Failed to restart Reporta background process: {ex.Message}");
+            }
+        }
+
         try
         {
             using var service = new ServiceController(AgentServiceName);
