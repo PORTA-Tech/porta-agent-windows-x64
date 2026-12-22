@@ -128,6 +128,26 @@ Write-Host "Creating unsigned MSIX package..." -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed (exit $LASTEXITCODE)." }
 
 
+# Partner Center recommends an .msixupload container. It is a ZIP containing the
+# package(s); a public-symbol package (.appxsym) is optional and omitted in this first pass.
+$uploadZipPath = Join-Path $packageRoot "Reporta_x64.msixupload.zip"
+$uploadPath = Join-Path $packageRoot "Reporta_x64.msixupload"
+if (Test-Path -LiteralPath $uploadZipPath) { Remove-Item -LiteralPath $uploadZipPath -Force }
+if (Test-Path -LiteralPath $uploadPath) { Remove-Item -LiteralPath $uploadPath -Force }
+Compress-Archive -LiteralPath $packagePath -DestinationPath $uploadZipPath -CompressionLevel Optimal
+Move-Item -LiteralPath $uploadZipPath -Destination $uploadPath
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::OpenRead($uploadPath)
+try {
+    $entry = $archive.Entries | Where-Object { $_.FullName -eq "Reporta_x64.msix" }
+    if (-not $entry) { throw "The .msixupload container does not contain Reporta_x64.msix." }
+}
+finally {
+    $archive.Dispose()
+}
+
 Write-Host ""
 Write-Host "MSIX created: $packagePath" -ForegroundColor Green
-Write-Host "This is an unsigned package for structural testing. Store signing/submission packaging is a separate final step."
+Write-Host "Partner Center upload container created: $uploadPath" -ForegroundColor Green
+Write-Host "The package is unsigned; Microsoft Store signing is handled after submission. The optional .appxsym symbol file is omitted."
