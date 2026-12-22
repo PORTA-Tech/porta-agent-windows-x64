@@ -27,8 +27,8 @@ public static class AgentDataPaths
         }
 
         string? runtimeMode = System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable);
-        string localApplicationData = System.Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string commonApplicationData = System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        string localApplicationData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
+        string commonApplicationData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData);
 
         return GetRootDirectory(runtimeMode, localApplicationData, commonApplicationData);
     }
@@ -68,7 +68,7 @@ public static class AgentDataPaths
         string root = IsStoreRuntime
             ? GetRootDirectory()
             : Path.Combine(
-                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                System.Environment.GetFolderPath(System.System.Environment.SpecialFolder.LocalApplicationData),
                 "PortaAgent");
 
         string path = root;
