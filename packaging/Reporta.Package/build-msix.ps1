@@ -85,6 +85,32 @@ New-Item -ItemType Directory -Path (Join-Path $layout "Assets") -Force | Out-Nul
 
 Write-Host "Publishing the existing three Reporta executables..." -ForegroundColor Cyan
 Invoke-DotNetPublish "src\Porta.ControlCenter\Porta.ControlCenter.csproj" (Join-Path $publishRoot "control-center") "Porta.ControlCenter.exe"
+
+# .NET single-file publishing creates a native apphost executable. Embed the
+# DPI manifest into that EXE explicitly; the C# project manifest setting alone
+# does not guarantee the manifest is present in the native apphost inspected by WACK.
+$controlCenterExe = Join-Path $publishRoot "control-center\Porta.ControlCenter.exe"
+$controlCenterManifest = Join-Path $repoRoot "src\Porta.ControlCenter\app.manifest"
+$manifestTool = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin") -Filter "mt.exe" -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match "\\\\x64\\\\mt\\.exe$" } |
+    Sort-Object { [version]($_.Directory.Parent.Name -replace "[^0-9.]", "") } -Descending |
+    Select-Object -First 1
+if (-not $manifestTool) { throw "The x64 Windows SDK Manifest Tool (mt.exe) was not found." }
+
+& $manifestTool.FullName "-manifest" $controlCenterManifest "-outputresource:$controlCenterExe;#1"
+if ($LASTEXITCODE -ne 0) { throw "Embedding the DPI manifest failed (exit $LASTEXITCODE)." }
+
+$manifestCheck = Join-Path $env:TEMP "Reporta.ControlCenter.embedded.manifest.xml"
+& $manifestTool.FullName "-inputresource:$controlCenterExe;#1" "-out:$manifestCheck"
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $manifestCheck)) {
+    throw "Could not verify the embedded Control Center manifest."
+}
+$embeddedManifestText = Get-Content -LiteralPath $manifestCheck -Raw
+if ($embeddedManifestText -notmatch "PerMonitorV2") {
+    throw "The Control Center executable does not contain the PerMonitorV2 DPI declaration."
+}
+Write-Host "Verified PerMonitorV2 manifest embedded in Control Center executable." -ForegroundColor Green
+
 Invoke-DotNetPublish "src\Porta.Agent.Service\Porta.Agent.Service.csproj" (Join-Path $publishRoot "agent") "ari.exe"
 Invoke-DotNetPublish "src\Porta.UserAgent\Porta.UserAgent.csproj" (Join-Path $publishRoot "user-agent") "Porta.UserAgent.exe"
 
