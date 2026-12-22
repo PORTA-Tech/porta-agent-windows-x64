@@ -3,10 +3,22 @@ param([Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$PackagePa
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $resolvedPackage = (Resolve-Path -LiteralPath $PackagePath).Path
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::OpenRead($resolvedPackage)
+try {
+    $manifestEntry = $archive.GetEntry("AppxManifest.xml")
+    if (-not $manifestEntry) { throw "The MSIX package does not contain AppxManifest.xml." }
+    $reader = [System.IO.StreamReader]::new($manifestEntry.Open())
+    try { [xml]$packageManifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+} finally { $archive.Dispose() }
+
+$publisher = [string]$packageManifest.Package.Identity.Publisher
+$packageName = [string]$packageManifest.Package.Identity.Name
+if ([string]::IsNullOrWhiteSpace($publisher) -or [string]::IsNullOrWhiteSpace($packageName)) {
+    throw "The MSIX manifest must declare Package/Identity Name and Publisher."
+}
 $testPackage = Join-Path $env:RUNNER_TEMP "Reporta_x64_install_test.msix"
 $certificatePath = Join-Path $env:RUNNER_TEMP "Reporta.Package.Test.cer"
-$publisher = "CN=Reporta Package Test"
-$packageName = "Reporta.Package.Test"
 $certificate = $null
 $installedPackage = $null
 $launchedApp = $false
