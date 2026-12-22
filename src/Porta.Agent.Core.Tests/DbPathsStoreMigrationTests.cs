@@ -18,9 +18,11 @@ public sealed class DbPathsStoreMigrationTests : IDisposable
         using (var source = new SqliteConnection($"Data Source={sourcePath}"))
         {
             source.Open();
-            using var setup = source.CreateCommand();
-            setup.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE reports (id INTEGER PRIMARY KEY, title TEXT NOT NULL); INSERT INTO reports (title) VALUES ('existing report');";
-            setup.ExecuteNonQuery();
+            using (var setup = source.CreateCommand())
+            {
+                setup.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE reports (id INTEGER PRIMARY KEY, title TEXT NOT NULL); INSERT INTO reports (title) VALUES ('existing report');";
+                setup.ExecuteNonQuery();
+            }
 
             // Keep the source connection open so the committed row remains in the WAL
             // during migration; the backup must include it without relying on close/checkpoint.
