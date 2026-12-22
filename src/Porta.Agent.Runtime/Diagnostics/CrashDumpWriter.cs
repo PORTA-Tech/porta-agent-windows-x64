@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Runtime.Diagnostics;
 
@@ -110,7 +111,6 @@ internal static class CrashDumpWriter
             return configuredPath;
         }
 
-        string commonRoot = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(commonRoot, "PortaAgent", "crash-dumps");
+        return AgentDataPaths.GetPath("crash-dumps");
     }
 }
