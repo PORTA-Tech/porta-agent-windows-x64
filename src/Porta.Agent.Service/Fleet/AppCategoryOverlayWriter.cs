@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Service.Fleet;
 
@@ -20,8 +21,7 @@ internal static class AppCategoryOverlayWriter
 
     private static string OverlayPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", OverlayFileName);
+        return AgentDataPaths.GetPath(OverlayFileName);
     }
 
     /// <summary>Merges the given token → category-name pairs into the overlay file (new values win).</summary>
