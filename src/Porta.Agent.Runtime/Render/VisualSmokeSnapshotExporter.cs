@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Porta.Agent.Common.Environment;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Runtime.Render;
 
@@ -20,7 +21,7 @@ internal sealed class VisualSmokeSnapshotExporter
     public VisualSmokeSnapshotExporter(string? path = null)
     {
         _path = string.IsNullOrWhiteSpace(path)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PortaAgent", "visual-smoke-snapshots.ndjson")
+            ? AgentDataPaths.GetPath("visual-smoke-snapshots.ndjson")
             : path;
     }
 
