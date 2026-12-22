@@ -1,36 +1,48 @@
-# Reporta MSIX packaging scaffold
+# Reporta MSIX packaging
 
-This folder adds a separate MSIX packaging path for the existing Reporta Windows application. It does not change the existing MSI installer or its build scripts.
+This is a separate MSIX packaging path for the existing Reporta Windows application. It does not change the existing MSI installer or its build scripts.
 
-## What the package contains
+## Package contents
 
-- `Porta.ControlCenter.exe` — the app launched from the Start menu.
-- `ari.exe` — the per-user agent runtime started by the packaged Control Center.
-- `Porta.UserAgent.exe` — started and managed by the Store-mode agent runtime.
-- Package identity detection selects the existing Store-mode per-user data path.
+- `Porta.ControlCenter.exe` — the Start menu app.
+- `ari.exe` — the per-user agent runtime.
+- `Porta.UserAgent.exe` — the user-session activity/input process.
+- Store-mode per-user data path, declared `porta:` protocol, and `runFullTrust` capability.
 
-The manifest also declares the existing `porta:` protocol and the `runFullTrust` capability required for a packaged full-trust desktop application.
+## Reserved Microsoft Store identity
 
-## Build a structural test package
+These values were copied from the existing Reporta product in Partner Center → Product management → Product Identity. Keep them exact:
 
-Run from the repository root in Windows PowerShell:
+- `Package/Identity/Name`: `Reporta.Reporta`
+- `Package/Identity/Publisher`: `CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69`
+- `Package/Properties/PublisherDisplayName`: `Reporta`
+
+The Store ID is `9P8MPLKZ1SSP`. Do not substitute the display name for the package identity.
+
+## Build the production-identity package
+
+The repository workflow `.github/workflows/reporta-msix-store-package.yml` builds the package with the reserved identity. Run it manually from the `msix-store-compatibility` branch using GitHub Actions → Reporta MSIX Store Package → Run workflow. It publishes the `.msixupload` as a downloadable workflow artifact.
+
+To build locally from the repository root in Windows PowerShell:
 
 ```powershell
-.\packaging\Reporta.Package\build-msix.ps1 -PackageIdentityName "IDENTITY_FROM_PARTNER_CENTER" -Publisher "PUBLISHER_FROM_PARTNER_CENTER"
+.\packaging\Reporta.Package\build-msix.ps1 -PackageIdentityName "Reporta.Reporta" -Publisher "CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69" -PublisherDisplayName "Reporta"
 ```
 
-The script:
-1. Publishes all three existing .NET projects as self-contained, single-file x64 executables using the same publish settings as the existing release build.
-2. Generates the required package image sizes from the existing app icon.
-3. Applies the supplied package identity and publisher to the manifest.
-4. Creates and validates `artifacts\msix\Reporta_x64.msix` using the free Windows SDK `MakeAppx.exe`.
+The script publishes the three existing .NET projects as self-contained x64 executables, creates the package assets from the existing app icon, and creates:
 
-The package identity and publisher parameters are deliberately required. They must be copied exactly from the existing Reporta reservation in Partner Center; the display name `Reporta` is not a substitute for the package identity.
+- `artifacts\msix\Reporta_x64.msix`
+- `artifacts\msix\Reporta_x64.msixupload`
 
-The `.msixupload` container is structurally suitable for the Partner Center upload workflow, but the current CI build deliberately uses a **temporary test identity**. It must not be submitted. The final package must use the exact reserved identity and publisher from Partner Center and pass Store-mode runtime testing. The package is unsigned; Microsoft Store signing is handled after submission. The optional `.appxsym` symbols file is omitted, so Partner Center crash-symbol analysis will not be available for this build.
+The package is unsigned. Microsoft Store signing occurs through the Store submission process; no paid signing certificate is required for this path.
 
-## Important
+## Structural test workflow
 
-- Do not edit or replace the MSI installer.
-- Do not use a guessed identity or publisher.
-- Do not submit this scaffold to Partner Center until the final Store package has been signed/validated and the Store-mode behavior has been tested.
+`.github/workflows/msix-package-check.yml` deliberately continues to use a temporary test identity. Its artifact is for CI structural testing only and must never be submitted to Partner Center.
+
+## Guardrails and remaining verification
+
+- Do not edit or replace the existing MSI installer.
+- Do not submit the temporary-identity CI artifact.
+- A successful package build does not prove Store runtime readiness. Install and exercise the production-identity package on a real Windows user session, then run the Windows App Certification Kit and complete Partner Center submission checks.
+- The optional `.appxsym` symbols file is currently omitted.
