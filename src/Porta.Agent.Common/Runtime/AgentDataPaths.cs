@@ -110,6 +110,37 @@ public static class AgentDataPaths
                 System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
                 "PortaAgent");
 
+        string path = CombineValidated(root, relativeSegments);
+        if (IsStoreRuntime && HasNoExplicitDataRootOverride())
+        {
+            string legacyRoot = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                "PortaAgent");
+            TryMigrateLegacyFile(path, legacyRoot, relativeSegments);
+        }
+
+        return path;
+    }
+
+    public static string GetPath(params string[] relativeSegments)
+    {
+        ArgumentNullException.ThrowIfNull(relativeSegments);
+
+        string root = GetRootDirectory();
+        string path = CombineValidated(root, relativeSegments);
+        if (IsStoreRuntime && HasNoExplicitDataRootOverride())
+        {
+            string legacyRoot = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData),
+                "PortaAgent");
+            TryMigrateLegacyFile(path, legacyRoot, relativeSegments);
+        }
+
+        return path;
+    }
+
+    private static string CombineValidated(string root, string[] relativeSegments)
+    {
         string path = root;
         foreach (string segment in relativeSegments)
         {
@@ -124,22 +155,86 @@ public static class AgentDataPaths
         return path;
     }
 
-    public static string GetPath(params string[] relativeSegments)
+    private static bool HasNoExplicitDataRootOverride() =>
+        string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable(DataRootEnvironmentVariable));
+
+    private static void TryMigrateLegacyFile(string destinationPath, string legacyRoot, string[] relativeSegments)
     {
-        ArgumentNullException.ThrowIfNull(relativeSegments);
-
-        string root = GetRootDirectory();
-        string path = root;
-        foreach (string segment in relativeSegments)
+        // Log files are append-only diagnostics, not durable product state. Avoid copying a
+        // log while the MSI process may still be appending to it.
+        if (relativeSegments.Length == 0
+            || string.Equals(Path.GetExtension(relativeSegments[^1]), ".log", StringComparison.OrdinalIgnoreCase)
+            || File.Exists(destinationPath)
+            || Directory.Exists(destinationPath))
         {
-            if (string.IsNullOrWhiteSpace(segment) || Path.IsPathRooted(segment))
-            {
-                throw new ArgumentException("Data path segments must be non-empty relative paths.", nameof(relativeSegments));
-            }
-
-            path = Path.Combine(path, segment);
+            return;
         }
 
-        return path;
+        string legacyPath = Path.Combine(new[] { legacyRoot }.Concat(relativeSegments).ToArray());
+        if (!File.Exists(legacyPath))
+        {
+            return;
+        }
+
+        string? destinationDirectory = Path.GetDirectoryName(destinationPath);
+        if (string.IsNullOrWhiteSpace(destinationDirectory))
+        {
+            throw new InvalidOperationException("Migrated data file must have a parent directory.");
+        }
+
+        Directory.CreateDirectory(destinationDirectory);
+        string temporaryPath = destinationPath + "." + Guid.NewGuid().ToString("N") + ".migration.tmp";
+        try
+        {
+            bool copiedStableSnapshot = false;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                var before = new FileInfo(legacyPath);
+                long beforeLength = before.Length;
+                DateTime beforeWriteUtc = before.LastWriteTimeUtc;
+
+                File.Copy(legacyPath, temporaryPath, overwrite: true);
+
+                var after = new FileInfo(legacyPath);
+                if (beforeLength == after.Length && beforeWriteUtc == after.LastWriteTimeUtc)
+                {
+                    copiedStableSnapshot = true;
+                    break;
+                }
+
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+
+            if (!copiedStableSnapshot)
+            {
+                throw new IOException($"Legacy data file changed during migration: {legacyPath}");
+            }
+
+            try
+            {
+                File.Move(temporaryPath, destinationPath, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(destinationPath))
+            {
+                // Another packaged process completed the same one-time copy.
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch
+            {
+                // The original file remains intact; cleanup can be retried later.
+            }
+        }
     }
 }
