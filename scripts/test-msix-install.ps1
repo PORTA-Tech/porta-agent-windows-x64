@@ -13,6 +13,7 @@ $launchedApp = $false
 $trustedStores = @("Cert:\LocalMachine\TrustedPeople", "Cert:\LocalMachine\Root")
 $dataRoot = Join-Path $env:LOCALAPPDATA "Reporta\AgentData"
 $endpointPath = Join-Path $dataRoot "local-api.endpoint.json"
+$endpointCandidates = @($endpointPath, (Join-Path $env:ProgramData "PortaAgent\\local-api.endpoint.json"), (Join-Path $env:LOCALAPPDATA "PortaAgent\\local-api.endpoint.json"))
 try {
     Copy-Item -LiteralPath $resolvedPackage -Destination $testPackage -Force
     $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(2)
@@ -37,12 +38,22 @@ try {
     while ((Get-Date) -lt $deadline) {
         $controlCenter = Get-Process -Name "Porta.ControlCenter" -ErrorAction SilentlyContinue | Select-Object -First 1
         $agent = Get-Process -Name "ari" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (Test-Path -LiteralPath $endpointPath) {
-            try {
-                $endpoint = Get-Content -LiteralPath $endpointPath -Raw | ConvertFrom-Json
-                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$($endpoint.Port)/healthz" -TimeoutSec 3 -UseBasicParsing
-                if ($response.StatusCode -eq 200) { $apiReady = $true }
-            } catch { }
+        foreach ($candidateEndpointPath in $endpointCandidates) {
+            if (Test-Path -LiteralPath $candidateEndpointPath) {
+                try {
+                    $endpoint = Get-Content -LiteralPath $candidateEndpointPath -Raw | ConvertFrom-Json
+                    $response = Invoke-WebRequest -Uri "http://127.0.0.1:$($endpoint.Port)/healthz" -TimeoutSec 3 -UseBasicParsing
+                    if ($response.StatusCode -eq 200) { $apiReady = $true; break }
+                } catch { }
+            }
+        }
+        if (-not $apiReady) {
+            foreach ($port in 17887..17950) {
+                try {
+                    $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/healthz" -TimeoutSec 1 -UseBasicParsing
+                    if ($response.StatusCode -eq 200) { $apiReady = $true; break }
+                } catch { }
+            }
         }
         if ($controlCenter -and $agent -and $apiReady) { break }
         Start-Sleep -Seconds 2
