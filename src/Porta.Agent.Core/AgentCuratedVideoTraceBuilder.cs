@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Porta.Agent.Common;
+using Porta.Agent.Common.Runtime;
 
 namespace Porta.Agent.Core;
 
@@ -103,8 +104,7 @@ public sealed class AgentCuratedVideoTraceBuilder
 
     public static string GetDefaultOutputRoot()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        return Path.Combine(root, "PortaAgent", "video-traces");
+        return AgentDataPaths.GetPath("video-traces");
     }
 
     private static int NormalizeDuration(int targetDurationSeconds, int minDurationSeconds, int maxDurationSeconds)
