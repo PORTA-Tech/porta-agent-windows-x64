@@ -1,0 +1,64 @@
+# Reporta MSIX Store Compatibility
+
+## Scope
+
+Prepare the existing Windows product in this repository for Microsoft Store distribution as an MSIX package. This is a migration of the existing product, not a rewrite and not a new repository. The current MSI remains unchanged while the Store package is developed on the `msix-store-compatibility` branch.
+
+## Current architecture confirmed in source
+
+- `Porta.ControlCenter`: WPF desktop application and the user-facing project/task/report workflow.
+- `Porta.UserAgent`: per-user desktop process for input/activity signals and user prompts.
+- `Porta.Agent.Service` (output executable `ari.exe`): hosts the local Kestrel API and the background workers that persist activity, generate reports, and communicate with the control plane.
+- The current MSI installs the service machine-wide, writes an HKLM Run entry, registers the `porta:` protocol through registry keys, and installs under Program Files.
+- Core database, local API settings, endpoint metadata, and several secrets currently resolve under CommonApplicationData / ProgramData.
+- Secrets currently use DPAPI LocalMachine scope.
+- The service launches the user-session process through a Windows-session watchdog.
+- The service registers workers for Defender exclusions, MSI-based self-updates, shared-folder ACL repair, and database backups.
+- Control Center's current update flow downloads and launches an elevated PowerShell/MSI installer.
+
+## Store blockers to resolve
+
+1. **Windows service dependency** — a normal Store package must not depend on an unrestricted LocalSystem service. The existing service-hosted engine and local API need to run as a normal per-user background process, or use another Store-approved background execution model.
+2. **Cross-session process launch** — remove the service watchdog's CreateProcessAsUser/WTS dependency from the Store runtime. The package should start the user agent in the signed-in user's session.
+3. **Machine-wide data paths and ACLs** — move runtime database, settings, logs, and writable state to per-user package/local application data. Define a safe migration/import path for existing ProgramData data.
+4. **Machine-scoped secrets** — move Store-runtime secrets to CurrentUser DPAPI and preserve the existing authentication/linking behavior. Do not silently discard or regenerate existing device identity.
+5. **Privileged maintenance workers** — do not run Defender exclusion commands, machine ACL repair, or MSI self-update from the Store package.
+6. **Startup and protocol registration** — replace HKLM Run and manual registry protocol registration with package manifest declarations and user-consented startup behavior.
+7. **Update UX** — Store builds must not invoke elevated MSI/PowerShell updates. Updates should be delivered by Microsoft Store.
+8. **Package identity and signing** — populate the package identity/publisher from the existing Partner Center reservation before producing a Store-uploadable package. Do not invent the publisher subject.
+
+## Migration approach
+
+### Phase A — establish a separate Store packaging path
+- Keep the existing MSI and its release path intact.
+- Add an MSIX packaging project and manifest for the existing desktop UI.
+- Use package identity supplied by Partner Center.
+- Make the package architecture x64 and ensure the package includes all required runtime binaries and assets.
+
+### Phase B — introduce a per-user runtime mode
+- Rehost the existing service composition as a normal user process for Store builds.
+- Keep the local API loopback-only and token-protected.
+- Replace the service watchdog with a user-session launch/lifecycle mechanism.
+- Add a per-user data-path abstraction and migration logic.
+- Add CurrentUser-scoped secret storage with explicit migration behavior.
+- Exclude privileged maintenance and MSI update workers from Store mode.
+
+### Phase C — Store-specific app behavior
+- Use package manifest protocol activation for `porta:` if supported by the reserved package identity.
+- Use the StartupTask API/manifest only where the user can enable it and where Store policy permits.
+- Hide or replace MSI-only update UI in Store builds.
+- Ensure uninstall does not delete user-owned reports or data unexpectedly.
+
+### Phase D — verification
+- Build the existing solution and Store package on Windows.
+- Run existing test suites plus Store-mode tests.
+- Verify first launch, sign-in/device linking, local API authentication, activity capture, project/task context, report generation and send, restart/startup behavior, upgrade, and uninstall.
+- Validate the generated package with the Windows App Certification Kit and submit through the already-reserved Reporta product.
+
+## Guardrails
+
+- No paid certificate, paid build service, paid hosting, or new repository is required for this work.
+- Do not modify the existing MSI behavior as part of Store migration.
+- Do not remove or reset current device credentials as a shortcut around DPAPI migration.
+- Do not claim Store readiness until the package builds and Store-mode end-to-end behavior is verified.
+- The Partner Center package identity/publisher is an external input and must be copied exactly from the existing Reporta product's Product Identity page.
