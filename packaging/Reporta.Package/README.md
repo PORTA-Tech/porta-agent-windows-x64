@@ -27,7 +27,7 @@ The script:
 
 The package identity and publisher parameters are deliberately required. They must be copied exactly from the existing Reporta reservation in Partner Center; the display name `Reporta` is not a substitute for the package identity.
 
-This first-stage output is **unsigned** and is intended for package-layout/manifest validation. It is not yet a Store submission artifact and is not installable as-is. Store signing/submission packaging and end-to-end testing remain separate gates.
+The `.msixupload` container is structurally suitable for the Partner Center upload workflow, but the current CI build deliberately uses a **temporary test identity**. It must not be submitted. The final package must use the exact reserved identity and publisher from Partner Center and pass Store-mode runtime testing. The package is unsigned; Microsoft Store signing is handled after submission. The optional `.appxsym` symbols file is omitted, so Partner Center crash-symbol analysis will not be available for this build.
 
 ## Important
 
