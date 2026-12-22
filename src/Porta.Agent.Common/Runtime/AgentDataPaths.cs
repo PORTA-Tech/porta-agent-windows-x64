@@ -14,21 +14,21 @@ public static class AgentDataPaths
 
     public static bool IsStoreRuntime =>
         string.Equals(
-            Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
+            System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
             StoreRuntimeMode,
             StringComparison.OrdinalIgnoreCase);
 
     public static string GetRootDirectory()
     {
-        string? explicitRoot = Environment.GetEnvironmentVariable(DataRootEnvironmentVariable);
+        string? explicitRoot = System.Environment.GetEnvironmentVariable(DataRootEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(explicitRoot))
         {
             return Path.GetFullPath(explicitRoot);
         }
 
-        string? runtimeMode = Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable);
-        string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string commonApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        string? runtimeMode = System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable);
+        string localApplicationData = System.Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string commonApplicationData = System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         return GetRootDirectory(runtimeMode, localApplicationData, commonApplicationData);
     }
