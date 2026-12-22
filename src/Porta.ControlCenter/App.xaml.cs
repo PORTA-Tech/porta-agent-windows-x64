@@ -41,7 +41,11 @@ public partial class App : Application
             return;
         }
 
-        StartPackagedAgentRuntime();
+        if (!StartPackagedAgentRuntime())
+        {
+            Shutdown();
+            return;
+        }
 
         ControlCenterActivationTarget startupTarget = ControlCenterActivationRequestStore.ParseArgs(e.Args);
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
@@ -144,11 +148,25 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static void StartPackagedAgentRuntime()
+    private static bool StartPackagedAgentRuntime()
     {
         if (!IsPackagedProcess())
         {
-            return;
+            return true;
+        }
+
+        string msiAgentPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "Ari",
+            "ari.exe");
+        if (File.Exists(msiAgentPath))
+        {
+            MessageBox.Show(
+                "An older MSI-installed Ari Agent is still installed. Uninstall it from Windows Settings > Apps before opening the Store version. This prevents two background agents from tracking activity or sending duplicate reports. Your existing local data is left in place and the Store version will migrate it on first launch.",
+                "Reporta setup",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return false;
         }
 
         Environment.SetEnvironmentVariable(
@@ -159,7 +177,7 @@ public partial class App : Application
         if (!File.Exists(agentPath))
         {
             ControlCenterFileLog.Error("packaged_agent_runtime_missing", null);
-            return;
+            return true;
         }
 
         try
@@ -174,10 +192,12 @@ public partial class App : Application
             startInfo.Environment["PORTA_RUNTIME_MODE"] = "store";
             Process.Start(startInfo);
             ControlCenterFileLog.Info("packaged_agent_runtime_start_requested");
+            return true;
         }
         catch (Exception ex)
         {
             ControlCenterFileLog.Error("packaged_agent_runtime_start_failed", ex);
+            return false;
         }
     }
 
