@@ -99,8 +99,7 @@ internal sealed class UserBreakOverlayStateStore
 
     private static string BuildPath()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(root, "PortaAgent", "user-agent.break-overlay.v1.json");
+        return AgentDataPaths.GetUserPath("user-agent.break-overlay.v1.json");
     }
 
     private sealed record PersistedBreakOverlayState(
