@@ -1,6 +1,15 @@
 name: Reporta MSIX Store Package
 
 on:
+  push:
+    branches:
+      - msix-store-compatibility
+    paths:
+      - "packaging/Reporta.Package/**"
+      - "src/Porta.ControlCenter/**"
+      - "src/Porta.Agent.Service/**"
+      - "src/Porta.UserAgent/**"
+      - ".github/workflows/reporta-msix-store-package.yml"
   workflow_dispatch:
 
 permissions:
