@@ -61,7 +61,7 @@ Prepare the existing Windows product in this repository for Microsoft Store dist
 - Do not modify the existing MSI behavior as part of Store migration.
 - Do not remove or reset current device credentials as a shortcut around DPAPI migration.
 - Do not claim Store readiness until the package builds and Store-mode end-to-end behavior is verified.
-- The Partner Center package identity/publisher is an external input and must be copied exactly from the existing Reporta product's Product Identity page.
+- The reserved Partner Center identity is confirmed: Name `Reporta.Reporta`; Publisher `CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69`; PublisherDisplayName `Reporta`.
 
 ## Verified implementation status (2026-12-22)
 
@@ -76,7 +76,7 @@ Prepare the existing Windows product in this repository for Microsoft Store dist
 - The package-check workflow also completed successfully (run 51002581878).
 - The branch comparison against `main` shows no changes under `installer/`; the existing MSI installer files remain untouched.
 
-**Not yet submission-ready:** the manifest still contains placeholder identity and publisher values. The temporary CI identity is for structural testing only and must never be submitted. The exact reserved identity and publisher from Partner Center must be inserted for the final Store package.
+**Production identity confirmed and wired into the manual package workflow:** Name `Reporta.Reporta`; Publisher `CN=F2594DA6-8542-4CAA-8E18-054DF5C45A69`; PublisherDisplayName `Reporta`. The manifest remains a template and is populated by the build script. The normal CI structural-test workflow still uses a temporary identity and its artifact must never be submitted. The production-identity workflow creates the candidate `.msixupload` artifact.
 
 ### Phase B — implementation progress
 
@@ -96,3 +96,8 @@ The Store runtime branch now includes the following implementation work:
 **Still required before Phase B can be called complete:** the latest Windows validation run must pass; then the packaged app must be installed and exercised on a real Windows user session to verify first launch, device linking, activity capture, report sending, restart/upgrade, and uninstall behavior. The CI package-layout test is not a substitute for those runtime checks.
 
 Phase B runtime migration and end-to-end Store behavior verification remain in progress. A successful package-layout build alone does not establish Store certification or functional readiness.
+
+
+### Production identity package workflow
+
+A manual GitHub Actions workflow, `.github/workflows/reporta-msix-store-package.yml`, now builds the package using the exact identity from Partner Center and uploads the resulting `.msixupload` as an artifact. This creates a production-identity package candidate; it does not sign, submit, certify, or establish end-to-end Store readiness. Real Windows user-session testing and Windows App Certification Kit validation remain required.
