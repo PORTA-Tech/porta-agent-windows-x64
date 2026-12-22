@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Porta.Agent.Common.Identity;
+using Porta.Agent.Common.Runtime;
 using Porta.Agent.Core;
 using Porta.Agent.Core.Db;
 using Porta.Agent.Core.Outputs;
@@ -36,14 +39,14 @@ internal sealed class AgentService : IHostedService, IDisposable
             options.ListenLocalhost(settings.Port);
         });
 
-        ConfigureServices(builder.Services, settings);
+        ConfigureServices(builder.Services, settings, AgentDataPaths.IsStoreRuntime);
 
         _localApiApp = builder.Build();
         _ = _localApiApp.Services.GetRequiredService<ILocalIdentityLinkStore>().GetCurrent();
         _localApiApp.MapPortaLocalApi(settings);
     }
 
-    internal static void ConfigureServices(IServiceCollection services, LocalApiRuntimeSettings settings)
+    internal static void ConfigureServices(IServiceCollection services, LocalApiRuntimeSettings settings, bool storeRuntime = false)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -81,13 +84,16 @@ internal sealed class AgentService : IHostedService, IDisposable
         });
         services.AddHostedService<AgentBrainWorker>();
         services.AddHostedService<BucketFinalizerWorker>();
-        services.AddSingleton<ICurrentSessionUserAgentRuntime, WindowsCurrentSessionUserAgentRuntime>();
-        services.AddSingleton<CurrentSessionUserAgentWatchdogCoordinator>(sp =>
-            new CurrentSessionUserAgentWatchdogCoordinator(
-                sp.GetRequiredService<ICurrentSessionUserAgentRuntime>(),
-                sp.GetRequiredService<ILogger<CurrentSessionUserAgentWatchdog>>(),
-                sp.GetRequiredService<IAgentCoreController>()));
-        services.AddHostedService<CurrentSessionUserAgentWatchdog>();
+        if (!storeRuntime)
+        {
+            services.AddSingleton<ICurrentSessionUserAgentRuntime, WindowsCurrentSessionUserAgentRuntime>();
+            services.AddSingleton<CurrentSessionUserAgentWatchdogCoordinator>(sp =>
+                new CurrentSessionUserAgentWatchdogCoordinator(
+                    sp.GetRequiredService<ICurrentSessionUserAgentRuntime>(),
+                    sp.GetRequiredService<ILogger<CurrentSessionUserAgentWatchdog>>(),
+                    sp.GetRequiredService<IAgentCoreController>()));
+            services.AddHostedService<CurrentSessionUserAgentWatchdog>();
+        }
         services.AddSingleton<ControlPlaneClient>();
         // Part 5 — /v1/narrative: the user agent's card asks here; this forwards to the control
         // plane where the LLM + key live. Fail-soft to null (template) at every layer.
@@ -105,8 +111,12 @@ internal sealed class AgentService : IHostedService, IDisposable
         services.AddHostedService<WeeklyDigestReporter>();
         services.AddHostedService<DailyStatsReporter>();
         services.AddHostedService<UserContextRefresher>();
-        services.AddHostedService<DefenderExclusionWorker>();
-        services.AddHostedService<AgentUpdateWorker>();
+        if (!storeRuntime)
+        {
+            // These workers depend on machine-wide privileges or the MSI update channel.
+            services.AddHostedService<DefenderExclusionWorker>();
+            services.AddHostedService<AgentUpdateWorker>();
+        }
         services.AddHostedService<DatabaseBackupWorker>();
     }
 
@@ -119,7 +129,10 @@ internal sealed class AgentService : IHostedService, IDisposable
 
         // v1.2.112 (B2): heal the shared-folder ACL before anything else touches it.
         // Best-effort, idempotent, never blocks start.
-        SharedDataAclHealer.EnsureSharedFolderWritable();
+        if (!AgentDataPaths.IsStoreRuntime)
+        {
+            SharedDataAclHealer.EnsureSharedFolderWritable();
+        }
 
         try
         {
@@ -141,6 +154,11 @@ internal sealed class AgentService : IHostedService, IDisposable
             await _localApiApp.StartAsync(cancellationToken).ConfigureAwait(false);
             Interlocked.Exchange(ref _localApiStarted, 1);
             Console.WriteLine("Local API host started.");
+
+            if (AgentDataPaths.IsStoreRuntime)
+            {
+                StartStoreUserAgent();
+            }
         }
         catch (Exception ex)
         {
@@ -163,6 +181,34 @@ internal sealed class AgentService : IHostedService, IDisposable
             catch
             {
             }
+        }
+    }
+
+    private static void StartStoreUserAgent()
+    {
+        string userAgentPath = Path.Combine(AppContext.BaseDirectory, "Porta.UserAgent.exe");
+        if (!File.Exists(userAgentPath))
+        {
+            Console.Error.WriteLine("store_user_agent_missing");
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = userAgentPath,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                Arguments = "--startup-source=msix --launch-reason=package-startup"
+            };
+            startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
+            Process.Start(startInfo);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"store_user_agent_start_failed error={ex.GetType().Name}:{ex.Message}");
         }
     }
 
