@@ -9687,7 +9687,21 @@ public partial class MainWindow : Window
                 {
                     using (process)
                     {
-                        process.Kill(entireProcessTree: true);
+                        try
+                        {
+                            if (!process.HasExited)
+                            {
+                                process.Kill(entireProcessTree: true);
+                                if (!process.WaitForExit(10000))
+                                {
+                                    return new RestartResult(false, "The existing Reporta background process did not stop in time.");
+                                }
+                            }
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The process exited between the state check and termination.
+                        }
                     }
                 }
 
@@ -9705,7 +9719,12 @@ public partial class MainWindow : Window
                     CreateNoWindow = true
                 };
                 startInfo.Environment[AgentDataPaths.RuntimeModeEnvironmentVariable] = AgentDataPaths.StoreRuntimeMode;
-                Process.Start(startInfo);
+                using Process? restartedProcess = Process.Start(startInfo);
+                if (restartedProcess == null)
+                {
+                    return new RestartResult(false, "Windows did not start the Reporta background process.");
+                }
+
                 return new RestartResult(true, "Reporta background process restart requested.");
             }
             catch (Exception ex)
