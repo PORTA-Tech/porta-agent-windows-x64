@@ -16,14 +16,13 @@ public static class AgentDataPaths
     public const string StoreRuntimeMode = "store";
 
     private const int ErrorInsufficientBuffer = 122;
-    private const int AppModelErrorNoPackage = 15700;
 
     public static bool IsStoreRuntime
     {
         get
         {
             if (string.Equals(
-                Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
+                System.Environment.GetEnvironmentVariable(RuntimeModeEnvironmentVariable)?.Trim(),
                 StoreRuntimeMode,
                 StringComparison.OrdinalIgnoreCase))
             {
@@ -67,7 +66,7 @@ public static class AgentDataPaths
         }
 
         string? runtimeMode = IsStoreRuntime ? StoreRuntimeMode : null;
-        string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localApplicationData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
         string commonApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         return GetRootDirectory(runtimeMode, localApplicationData, commonApplicationData);
