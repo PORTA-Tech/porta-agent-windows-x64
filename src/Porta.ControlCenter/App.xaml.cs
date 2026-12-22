@@ -192,11 +192,15 @@ public partial class App : Application
 
         if (string.IsNullOrWhiteSpace(configuredBackendUrl))
         {
-            Environment.SetEnvironmentVariable(
-                "PORTA_BACKEND_URL",
-                "https://porta-control-plane.onrender.com",
-                EnvironmentVariableTarget.Process);
+            configuredBackendUrl = "https://porta-control-plane.onrender.com";
         }
+
+        // Copy the resolved value into this process so the child agent inherits it,
+        // including when the value came from a user/machine setting added after logon.
+        Environment.SetEnvironmentVariable(
+            "PORTA_BACKEND_URL",
+            configuredBackendUrl,
+            EnvironmentVariableTarget.Process);
 
         string agentPath = Path.Combine(AppContext.BaseDirectory, "ari.exe");
         if (!File.Exists(agentPath))
