@@ -8,7 +8,7 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$Publisher,
 
-    [string]$PublisherDisplayName = "PORTA",
+    [string]$PublisherDisplayName = "Reporta",
 
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release"
